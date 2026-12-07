@@ -1,3 +1,4 @@
+
 import { useCallback, useMemo, useState } from 'react';
 import { supabase } from '../supabaseClient';
 
@@ -12,7 +13,7 @@ export const useStories = () => {
       const { data, error } = await supabase
         .from('stories')
         .select('*')
-        .order('created_at', { ascending: true }); // Ascending taaki purane episodes pehle aayein
+        .order('created_at', { ascending: true });
 
       if (error) throw error;
 
@@ -29,8 +30,14 @@ export const useStories = () => {
       (groups: Record<string, any>, episode: any) => {
         const title = episode.title || 'Untitled Story';
 
-        if (!groups[title]) {
-          groups[title] = {
+        // Prefer database series_id; fallback for any older row
+        const groupKey = episode.series_id
+          ? String(episode.series_id)
+          : `title:${title.trim().toLowerCase()}`;
+
+        if (!groups[groupKey]) {
+          groups[groupKey] = {
+            series_id: episode.series_id || null,
             title,
             genre: episode.genre || 'Drama',
             description: episode.description || '',
@@ -40,26 +47,36 @@ export const useStories = () => {
           };
         }
 
-        groups[title].episodes.push(episode);
+        groups[groupKey].episodes.push(episode);
 
         return groups;
       },
       {}
     );
 
-    return Object.values(groupedStories).map((story: any) => ({
-      ...story,
-      // Sort episodes: pehle episode_number se, agar wo same ho toh created_at se
-      episodes: story.episodes.sort((a: any, b: any) => {
-        const numA = Number(a.episode_number) || 0;
-        const numB = Number(b.episode_number) || 0;
-        if (numA !== numB) {
-          return numA - numB;
+    return Object.values(groupedStories).map((story: any) => {
+      const sortedEpisodes = [...story.episodes].sort(
+        (a: any, b: any) => {
+          const numA = Number(a.episode_number) || 0;
+          const numB = Number(b.episode_number) || 0;
+
+          if (numA !== numB) {
+            return numA - numB;
+          }
+
+          return (
+            new Date(a.created_at || 0).getTime() -
+            new Date(b.created_at || 0).getTime()
+          );
         }
-        return new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime();
-      }),
-      episodesCount: story.episodes.length,
-    }));
+      );
+
+      return {
+        ...story,
+        episodes: sortedEpisodes,
+        episodesCount: sortedEpisodes.length,
+      };
+    });
   }, [stories]);
 
   return {
@@ -70,3 +87,4 @@ export const useStories = () => {
     series,
   };
 };
+                              
