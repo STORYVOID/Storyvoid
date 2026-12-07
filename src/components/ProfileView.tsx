@@ -1,4 +1,6 @@
-import React from 'react';
+
+import React, { useEffect, useState } from 'react';
+import { supabase } from '../supabaseClient';
 
 interface ProfileViewProps {
   userEmail: string;
@@ -16,31 +18,220 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   userEmail,
   isAdmin,
   onLogout,
-  onOpenCoinStore,
   onWatchAd,
   coins,
   adsWatched = 0,
   adMessage = '',
   isClaimingReward = false,
 }) => {
+  const [username, setUsername] = useState('');
+  const [newUsername, setNewUsername] = useState('');
+  const [editing, setEditing] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [profileError, setProfileError] = useState('');
+  const [profileMessage, setProfileMessage] = useState('');
+
+  useEffect(() => {
+    let active = true;
+
+    const loadProfile = async () => {
+      setLoading(true);
+      setProfileError('');
+
+      try {
+        const { data: userData, error: userError } =
+          await supabase.auth.getUser();
+
+        if (userError) throw userError;
+
+        const user = userData.user;
+
+        if (!user) throw new Error('Please login again.');
+
+        const { data, error } = await supabase
+          .from('profiles')
+          .select('username')
+          .eq('id', user.id)
+          .maybeSingle();
+
+        if (error) throw error;
+
+        let savedUsername = data?.username || '';
+
+        // Existing account without a profile row
+        if (!data) {
+          const { error: insertError } = await supabase
+            .from('profiles')
+            .insert({
+              id: user.id,
+              email: user.email || userEmail,
+            });
+
+          if (insertError && !insertError.message.includes('duplicate')) {
+            throw insertError;
+          }
+        }
+
+        if (active) {
+          setUsername(savedUsername);
+          setNewUsername(savedUsername);
+        }
+      } catch (error: any) {
+        if (active) {
+          setProfileError(error.message || 'Could not load profile.');
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
+    void loadProfile();
+
+    return () => {
+      active = false;
+    };
+  }, [userEmail]);
+
+  const saveUsername = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setProfileError('');
+    setProfileMessage('');
+
+    const cleanUsername = newUsername.trim().toLowerCase();
+
+    if (!/^[a-z0-9_]{3,20}$/.test(cleanUsername)) {
+      setProfileError(
+        'Username must be 3-20 characters. Use letters, numbers or _.'
+      );
+      return;
+    }
+
+    setSaving(true);
+
+    try {
+      const { data: userData, error: userError } =
+        await supabase.auth.getUser();
+
+      if (userError) throw userError;
+
+      const user = userData.user;
+
+      if (!user) throw new Error('Please login again.');
+
+      const { error } = await supabase
+        .from('profiles')
+        .update({ username: cleanUsername })
+        .eq('id', user.id);
+
+      if (error) {
+        if (
+          error.code === '23505' ||
+          error.message.toLowerCase().includes('duplicate')
+        ) {
+          throw new Error('This username is already taken.');
+        }
+        throw error;
+      }
+
+      setUsername(cleanUsername);
+      setNewUsername(cleanUsername);
+      setEditing(false);
+      setProfileMessage('Username updated successfully!');
+    } catch (error: any) {
+      setProfileError(error.message || 'Could not update username.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <div className="p-4 space-y-4 max-w-xl mx-auto pb-20">
-      <h2 className="text-sm font-black text-orange-500 uppercase tracking-wider">👤 My Profile</h2>
+      <h2 className="text-sm font-black text-orange-500 uppercase tracking-wider">
+        👤 My Profile
+      </h2>
 
       {/* User Info Card */}
-      <div className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 flex justify-between items-center shadow-lg">
-        <div>
-          <span className="text-[10px] text-orange-400 font-bold uppercase tracking-widest">
-            {isAdmin ? 'Logged in as (Admin)' : 'Logged in as (Listener)'}
-          </span>
-          <h3 className="text-xs font-bold text-white mt-1">{userEmail}</h3>
+      <div className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 shadow-lg">
+        <div className="flex justify-between items-center gap-3">
+          <div className="min-w-0">
+            <span className="text-[10px] text-orange-400 font-bold uppercase tracking-widest">
+              {isAdmin ? 'Administrator' : 'STORYVOID Listener'}
+            </span>
+
+            <h3 className="text-base font-black text-white mt-1 truncate">
+              {loading ? 'Loading profile...' : username ? `@${username}` : 'Username not set'}
+            </h3>
+
+            <p className="text-[10px] text-gray-500 mt-1">
+              Your public profile name
+            </p>
+          </div>
+
+          <button
+            onClick={onLogout}
+            className="shrink-0 bg-red-950/60 hover:bg-red-900 text-red-400 border border-red-800/50 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-md"
+          >
+            Logout
+          </button>
         </div>
-        <button 
-          onClick={onLogout}
-          className="bg-red-950/60 hover:bg-red-900 text-red-400 border border-red-800/50 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-md"
+
+        <button
+          type="button"
+          onClick={() => {
+            setNewUsername(username);
+            setEditing(!editing);
+            setProfileError('');
+            setProfileMessage('');
+          }}
+          disabled={loading}
+          className="mt-4 w-full bg-orange-500/10 border border-orange-500/30 text-orange-400 rounded-xl py-2.5 text-xs font-bold disabled:opacity-50"
         >
-          Logout
+          {editing ? 'Cancel Edit' : '✏️ Edit Username'}
         </button>
+
+        {editing && (
+          <form onSubmit={saveUsername} className="mt-3 space-y-3">
+            <input
+              type="text"
+              value={newUsername}
+              onChange={(e) =>
+                setNewUsername(
+                  e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '')
+                )
+              }
+              placeholder="Enter unique username"
+              maxLength={20}
+              autoComplete="username"
+              className="w-full bg-[#0f0d13] border border-gray-700 focus:border-orange-500 rounded-xl p-3 text-sm text-white outline-none"
+              required
+            />
+
+            <p className="text-[10px] text-gray-500">
+              3-20 characters. Letters, numbers and underscore only.
+            </p>
+
+            <button
+              type="submit"
+              disabled={saving}
+              className="w-full bg-orange-500 hover:bg-orange-600 text-white font-bold py-3 rounded-xl text-xs disabled:opacity-50"
+            >
+              {saving ? 'Saving...' : 'Save Username'}
+            </button>
+          </form>
+        )}
+
+        {profileError && (
+          <p className="text-red-400 text-xs mt-3 bg-red-500/10 p-2 rounded-lg">
+            {profileError}
+          </p>
+        )}
+
+        {profileMessage && (
+          <p className="text-green-400 text-xs mt-3 bg-green-500/10 p-2 rounded-lg">
+            {profileMessage}
+          </p>
+        )}
       </div>
 
       {/* Wallet Balance Card */}
@@ -50,15 +241,19 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             🟡
           </div>
           <div>
-            <span className="text-[10px] text-gray-400 uppercase tracking-wider">Wallet Balance</span>
-            <h3 className="text-sm font-black text-yellow-400">{coins} Coins Available</h3>
+            <span className="text-[10px] text-gray-400 uppercase tracking-wider">
+              Wallet Balance
+            </span>
+            <h3 className="text-sm font-black text-yellow-400">
+              {coins} Coins Available
+            </h3>
           </div>
         </div>
       </div>
 
       {/* Buy Coins Button - Coming Soon */}
       <div>
-        <button 
+        <button
           disabled
           className="w-full bg-[#16131c] text-gray-400 p-4 rounded-2xl font-bold text-xs shadow-md border border-gray-800 flex items-center justify-between cursor-not-allowed opacity-80"
         >
@@ -72,7 +267,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </button>
       </div>
 
-      {/* EARN FREE COINS CARD (Exact Home Style & Sync) */}
+      {/* Earn Free Coins */}
       <div className="rounded-2xl border border-[#302b39] bg-[#17141d] p-3 space-y-2 shadow-md">
         <div className="flex items-center justify-between gap-2">
           <div>
@@ -109,10 +304,14 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         )}
       </div>
 
-      {/* Welcome Note Card */}
+      {/* Welcome Note */}
       <div className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 text-center space-y-1 shadow-md">
-        <h4 className="text-xs font-bold text-orange-400">✨ Welcome to StoryVoid!</h4>
-        <p className="text-[11px] text-gray-400 leading-relaxed">Enjoy listening to serialized audio stories and unlock premium episodes anytime.</p>
+        <h4 className="text-xs font-bold text-orange-400">
+          ✨ Welcome to StoryVoid!
+        </h4>
+        <p className="text-[11px] text-gray-400 leading-relaxed">
+          Enjoy listening to serialized audio stories and unlock premium episodes anytime.
+        </p>
       </div>
     </div>
   );
