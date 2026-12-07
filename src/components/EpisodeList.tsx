@@ -1,4 +1,6 @@
+
 import React, { useState, useEffect } from 'react';
+import { supabase } from '../supabaseClient';
 
 interface EpisodeListProps {
   episodes: any[];
@@ -19,45 +21,123 @@ export const EpisodeList: React.FC<EpisodeListProps> = ({
   onBackToStories,
   currentPlayingEpisode,
   isPlaying,
-  userEmail = 'guest',
 }) => {
-  const [isFollowed, setIsFollowed] = useState<boolean>(false);
+  const [isFollowed, setIsFollowed] = useState(false);
+  const [followerCount, setFollowerCount] = useState(0);
+  const [followLoading, setFollowLoading] = useState(false);
+  const [followMessage, setFollowMessage] = useState('');
+
   const storyTitle = selectedStory?.title || 'Story';
-  const followKey = `storyvoid_followed_series_${userEmail.toLowerCase()}`;
+  const seriesId = selectedStory?.series_id || null;
+
+  const loadFollowData = async () => {
+    if (!seriesId) {
+      setFollowerCount(0);
+      setIsFollowed(false);
+      return;
+    }
+
+    try {
+      setFollowLoading(true);
+
+      const { data: userData, error: userError } =
+        await supabase.auth.getUser();
+
+      if (userError) throw userError;
+
+      const userId = userData.user?.id;
+
+      const countRequest = supabase
+        .from('story_follows')
+        .select('series_id', { count: 'exact', head: true })
+        .eq('series_id', seriesId);
+
+      const statusRequest = userId
+        ? supabase
+            .from('story_follows')
+            .select('series_id')
+            .eq('series_id', seriesId)
+            .eq('user_id', userId)
+            .maybeSingle()
+        : Promise.resolve({ data: null, error: null });
+
+      const [countResult, statusResult] = await Promise.all([
+        countRequest,
+        statusRequest,
+      ]);
+
+      if (countResult.error) throw countResult.error;
+      if (statusResult.error) throw statusResult.error;
+
+      setFollowerCount(countResult.count || 0);
+      setIsFollowed(!!statusResult.data);
+      setFollowMessage('');
+    } catch (error) {
+      console.error('Follow data loading error:', error);
+      setFollowMessage('Could not load follow details.');
+    } finally {
+      setFollowLoading(false);
+    }
+  };
 
   useEffect(() => {
-    try {
-      const savedFollows = localStorage.getItem(followKey);
-      const followedTitles: string[] = savedFollows ? JSON.parse(savedFollows) : [];
-      setIsFollowed(followedTitles.includes(storyTitle));
-    } catch (err) {
-      console.error('Error checking follow status:', err);
-    }
-  }, [storyTitle, userEmail]);
+    loadFollowData();
+  }, [seriesId]);
 
-  const toggleFollow = () => {
+  const toggleFollow = async () => {
+    if (!seriesId || followLoading) return;
+
     try {
-      const savedFollows = localStorage.getItem(followKey);
-      let followedTitles: string[] = savedFollows ? JSON.parse(savedFollows) : [];
+      setFollowLoading(true);
+      setFollowMessage('');
+
+      const { data: userData, error: userError } =
+        await supabase.auth.getUser();
+
+      if (userError) throw userError;
+
+      const userId = userData.user?.id;
+
+      if (!userId) {
+        setFollowMessage('Please login to follow this story.');
+        return;
+      }
 
       if (isFollowed) {
-        followedTitles = followedTitles.filter(t => t !== storyTitle);
-        setIsFollowed(false);
+        const { error } = await supabase
+          .from('story_follows')
+          .delete()
+          .eq('series_id', seriesId)
+          .eq('user_id', userId);
+
+        if (error) throw error;
       } else {
-        followedTitles.push(storyTitle);
-        setIsFollowed(true);
+        const { error } = await supabase
+          .from('story_follows')
+          .insert({
+            series_id: seriesId,
+            user_id: userId,
+          });
+
+        if (error) throw error;
       }
-      localStorage.setItem(followKey, JSON.stringify(followedTitles));
-    } catch (err) {
-      console.error('Error toggling follow:', err);
+
+      await loadFollowData();
+    } catch (error: any) {
+      console.error('Follow update error:', error);
+      setFollowMessage(
+        error.message || 'Could not update follow. Please try again.'
+      );
+    } finally {
+      setFollowLoading(false);
     }
   };
 
   return (
     <div className="space-y-3 w-full pb-24">
-      <div className="flex justify-between items-center mb-1">
+      <div className="flex justify-between items-center mb-1 gap-2">
         {onBackToStories && (
-          <button 
+          <button
             onClick={onBackToStories}
             className="text-[11px] text-[#ff8a43] font-bold px-3 py-1.5 rounded-xl bg-[#16131c] border border-gray-800 cursor-pointer"
           >
@@ -65,38 +145,67 @@ export const EpisodeList: React.FC<EpisodeListProps> = ({
           </button>
         )}
 
-        <button 
-          onClick={toggleFollow}
-          className={`text-[11px] font-bold px-3.5 py-1.5 rounded-xl border cursor-pointer transition-all ${
-            isFollowed 
-              ? 'bg-[#ff741c] text-white border-[#ff741c]' 
-              : 'bg-[#16131c] text-[#ff8a43] border-gray-800'
-          }`}
-        >
-          {isFollowed ? '❤️ Following' : '🤍 Follow Series'}
-        </button>
+        <div className="flex flex-col items-end">
+          <button
+            onClick={toggleFollow}
+            disabled={!seriesId || followLoading}
+            className={`text-[11px] font-bold px-3.5 py-1.5 rounded-xl border transition-all ${
+              isFollowed
+                ? 'bg-[#ff741c] text-white border-[#ff741c]'
+                : 'bg-[#16131c] text-[#ff8a43] border-gray-800'
+            } ${
+              !seriesId || followLoading
+                ? 'opacity-60 cursor-not-allowed'
+                : 'cursor-pointer'
+            }`}
+          >
+            {followLoading
+              ? 'Loading...'
+              : isFollowed
+                ? '❤️ Following'
+                : '🤍 Follow Series'}
+          </button>
+
+          <span className="text-[10px] text-gray-400 mt-1">
+            {followerCount} {followerCount === 1 ? 'Follower' : 'Followers'}
+          </span>
+        </div>
       </div>
+
+      {followMessage && (
+        <p className="text-[10px] text-orange-400 text-right">
+          {followMessage}
+        </p>
+      )}
 
       {selectedStory && (
         <div className="bg-[#16131c] p-3 rounded-2xl border border-gray-800 flex gap-3 items-center shadow-lg">
-          <img 
-            src={selectedStory.poster_url || selectedStory.cover_url || ''} 
-            alt="Poster" 
+          <img
+            src={selectedStory.poster_url || selectedStory.cover_url || ''}
+            alt="Poster"
             className="w-20 h-24 object-cover rounded-xl border border-gray-700 shrink-0"
           />
           <div className="flex-1 space-y-1 overflow-hidden">
             <span className="text-[9px] bg-orange-950 text-orange-300 px-2 py-0.5 rounded-full font-bold uppercase tracking-wider inline-block">
               {selectedStory.genre || 'Drama'}
             </span>
-            <h2 className="text-xs font-black text-white truncate">{selectedStory.title}</h2>
-            <p className="text-[10px] text-gray-300 line-clamp-2">{selectedStory.description || 'An immersive audio series.'}</p>
+            <h2 className="text-xs font-black text-white truncate">
+              {selectedStory.title}
+            </h2>
+            <p className="text-[10px] text-gray-300 line-clamp-2">
+              {selectedStory.description || 'An immersive audio series.'}
+            </p>
           </div>
         </div>
       )}
 
       <div className="flex justify-between items-center mt-4 mb-2">
-        <h3 className="text-xs font-bold text-gray-300 uppercase tracking-wide">Episodes Playlist</h3>
-        <span className="text-[10px] text-gray-500">{episodes.length} Episodes</span>
+        <h3 className="text-xs font-bold text-gray-300 uppercase tracking-wide">
+          Episodes Playlist
+        </h3>
+        <span className="text-[10px] text-gray-500">
+          {episodes.length} Episodes
+        </span>
       </div>
 
       <div className="space-y-2 w-full">
@@ -106,10 +215,12 @@ export const EpisodeList: React.FC<EpisodeListProps> = ({
           const isCurrentPlaying = currentPlayingEpisode?.id === ep.id;
 
           return (
-            <div 
-              key={ep.id || idx} 
+            <div
+              key={ep.id || idx}
               className={`p-3 rounded-xl border transition-all flex justify-between items-center w-full shadow-md ${
-                isCurrentPlaying ? 'border-[#ff741c] bg-[#1a151f]' : 'border-gray-800 bg-[#16131c]'
+                isCurrentPlaying
+                  ? 'border-[#ff741c] bg-[#1a151f]'
+                  : 'border-gray-800 bg-[#16131c]'
               }`}
             >
               <div className="space-y-0.5 pr-2 flex-1 min-w-0">
@@ -121,9 +232,12 @@ export const EpisodeList: React.FC<EpisodeListProps> = ({
                     {ep.episode_title || `Episode ${idx + 1}`}
                   </h4>
                 </div>
+
                 <p className="text-[10px] font-medium">
                   {price > 0 && !isUnlocked ? (
-                    <span className="text-yellow-400">🔒 {price} Coins</span>
+                    <span className="text-yellow-400">
+                      🔒 {price} Coins
+                    </span>
                   ) : isCurrentPlaying ? (
                     <span className="text-[#ff741c] font-bold">
                       {isPlaying ? '▶ Playing...' : '⏸ Paused'}
@@ -134,17 +248,15 @@ export const EpisodeList: React.FC<EpisodeListProps> = ({
                 </p>
               </div>
 
-              <button 
+              <button
                 onClick={() => onEpisodeClick(ep, episodes)}
                 className="text-[11px] font-bold px-3.5 py-1.5 rounded-xl bg-[#ff741c] hover:bg-orange-600 text-white transition-all cursor-pointer shrink-0 flex items-center gap-1"
               >
-                {price > 0 && !isUnlocked ? (
-                  'Unlock'
-                ) : isCurrentPlaying && isPlaying ? (
-                  <>⏸ Pause</>
-                ) : (
-                  <>▶ Play</>
-                )}
+                {price > 0 && !isUnlocked
+                  ? 'Unlock'
+                  : isCurrentPlaying && isPlaying
+                    ? '⏸ Pause'
+                    : '▶ Play'}
               </button>
             </div>
           );
@@ -153,4 +265,4 @@ export const EpisodeList: React.FC<EpisodeListProps> = ({
     </div>
   );
 };
-    
+                
