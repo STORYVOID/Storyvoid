@@ -9,6 +9,7 @@ interface AuthScreenProps {
 export const AuthScreen: React.FC<AuthScreenProps> = ({ onLogin }) => {
   const [mode, setMode] = useState<'login' | 'signup' | 'forgot'>('login');
   const [userEmail, setUserEmail] = useState('');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
@@ -27,10 +28,18 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onLogin }) => {
     setMessage('');
 
     const email = userEmail.trim().toLowerCase();
+    const cleanUsername = username.trim().toLowerCase();
 
     if (!email) {
       setError('Please enter your email.');
       return;
+    }
+
+    if (mode === 'signup') {
+      if (!/^[a-z0-9_]{3,20}$/.test(cleanUsername)) {
+        setError('Username must be 3-20 characters. Use letters, numbers or _.');
+        return;
+      }
     }
 
     if (mode !== 'forgot' && password.length < 6) {
@@ -47,18 +56,30 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onLogin }) => {
           password,
           options: {
             emailRedirectTo: window.location.origin,
+            data: {
+              username: cleanUsername,
+            },
           },
         });
 
-        if (error) throw error;
+        if (error) {
+          const msg = error.message.toLowerCase();
+
+          if (
+            msg.includes('profiles_username_unique_lower') ||
+            msg.includes('duplicate key') ||
+            msg.includes('unique constraint')
+          ) {
+            throw new Error('This username is already taken. Please choose another.');
+          }
+
+          throw error;
+        }
 
         if (data.session) {
           onLogin(email, password);
         } else {
-          setMessage(
-            'Account created! Check your email and verify your account before logging in.'
-          );
-          switchMode('login');
+          setMode('login');
           setMessage(
             'Account created! Check your email and verify your account before logging in.'
           );
@@ -116,11 +137,34 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onLogin }) => {
           {mode === 'login'
             ? 'Login to continue your stories.'
             : mode === 'signup'
-              ? 'Join STORYVOID and start listening.'
+              ? 'Choose your unique STORYVOID username.'
               : 'Enter your email to receive a reset link.'}
         </p>
 
         <form onSubmit={handleSubmit} className="space-y-4 text-left">
+          {mode === 'signup' && (
+            <div>
+              <label className="text-[11px] text-gray-400 block mb-1">
+                Username
+              </label>
+              <input
+                type="text"
+                value={username}
+                onChange={(e) =>
+                  setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''))
+                }
+                placeholder="Choose username"
+                autoComplete="username"
+                maxLength={20}
+                className="w-full bg-[#0f0d13] border border-gray-800 rounded-xl p-3 text-sm text-white focus:border-orange-500 outline-none"
+                required
+              />
+              <p className="text-[10px] text-gray-500 mt-1">
+                3-20 characters: letters, numbers and underscore only.
+              </p>
+            </div>
+          )}
+
           <div>
             <label className="text-[11px] text-gray-400 block mb-1">
               Email Address
@@ -221,4 +265,4 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onLogin }) => {
     </div>
   );
 };
-        
+            
