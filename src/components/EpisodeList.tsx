@@ -1,6 +1,5 @@
 
 import React, { useState, useEffect } from 'react';
-import { MessageCircle } from 'lucide-react';
 import { supabase } from '../supabaseClient';
 import StoryComments from './StoryComments';
 
@@ -271,7 +270,7 @@ export const EpisodeList: React.FC<EpisodeListProps> = ({
             onClick={() => setCommentsOpen(true)}
             className="fixed bottom-24 right-4 z-40 flex items-center gap-2 rounded-full bg-[#ff741c] px-4 py-3 text-sm font-bold text-white shadow-xl"
           >
-            <MessageCircle size={19} />
+            <span className="text-lg">💬</span>
             Comments
           </button>
 
