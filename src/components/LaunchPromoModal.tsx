@@ -14,6 +14,7 @@ interface Props {
 
 export const LaunchPromoModal: React.FC<Props> = ({ onClose }) => {
   const [promos, setPromos] = useState<Promo[]>([]);
+  const [currentIndex, setCurrentIndex] = useState(0);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -29,11 +30,13 @@ export const LaunchPromoModal: React.FC<Props> = ({ onClose }) => {
       if (!active) return;
 
       if (error) {
-        console.error('Launch promotions error:', error);
+        console.error(error);
       } else {
-        setPromos((data || []).filter(
-          item => item.image_url && item.target_url
-        ));
+        setPromos(
+          (data || []).filter(
+            (item: Promo) => item.image_url
+          )
+        );
       }
 
       setLoading(false);
@@ -48,57 +51,77 @@ export const LaunchPromoModal: React.FC<Props> = ({ onClose }) => {
 
   if (loading || promos.length === 0) return null;
 
-  return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/85 p-4">
-      <div className="relative w-full max-w-lg rounded-3xl border border-white/10 bg-[#16131c] p-4 shadow-2xl">
+  const currentPromo = promos[currentIndex];
 
+  // X closes current poster and opens the next one
+  const handleClosePoster = () => {
+    if (currentIndex < promos.length - 1) {
+      setCurrentIndex(prev => prev + 1);
+    } else {
+      onClose();
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/90 p-3">
+
+      <div className="relative w-full max-w-md rounded-3xl bg-[#16131c] border border-white/10 p-3 shadow-2xl">
+
+        {/* CLOSE / NEXT POSTER */}
         <button
-          onClick={onClose}
-          aria-label="Close promotions"
-          className="absolute -right-2 -top-2 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-[#292431] text-xl text-white shadow-lg"
+          onClick={handleClosePoster}
+          aria-label="Close poster"
+          className="absolute -right-2 -top-3 z-30 flex h-11 w-11 items-center justify-center rounded-full bg-[#302a39] border border-white/20 text-white text-2xl shadow-xl active:scale-90"
         >
           ×
         </button>
 
-        <div className="mb-4 pr-8">
-          <h2 className="text-lg font-black text-white">
-            Special for you
+        {/* HEADER */}
+        <div className="mb-3 pr-10">
+          <h2 className="text-xl font-black text-white">
+            Special for you ✨
           </h2>
-          <p className="mt-1 text-xs text-gray-400">
+
+          <p className="text-xs text-gray-400 mt-1">
             Discover something interesting
           </p>
         </div>
 
-        <div className="grid grid-cols-3 gap-2">
-          {promos.map(promo => (
-            <a
+        {/* ONE LARGE POSTER AT A TIME */}
+        <a
+          key={currentPromo.slot}
+          href={currentPromo.target_url || undefined}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="block w-full overflow-hidden rounded-2xl bg-black border border-white/10"
+        >
+          <img
+            src={currentPromo.image_url}
+            alt="STORYVOID Promotion"
+            className="block w-full h-auto max-h-[65vh] object-contain"
+          />
+        </a>
+
+        {/* POSTER INDICATORS */}
+        <div className="flex items-center justify-center gap-2 mt-4 mb-2">
+          {promos.map((promo, index) => (
+            <span
               key={promo.slot}
-              href={promo.target_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="block overflow-hidden rounded-xl border border-white/10 bg-[#0e0c12] active:scale-95 transition-transform"
-            >
-              <img
-                src={promo.image_url}
-                alt={`Promotion ${promo.slot}`}
-                loading="eager"
-                className="aspect-[3/4] w-full object-cover"
-              />
-            </a>
+              className={`h-2 rounded-full transition-all ${
+                index === currentIndex
+                  ? 'w-6 bg-[#ff741c]'
+                  : 'w-2 bg-gray-600'
+              }`}
+            />
           ))}
         </div>
 
-        <button
-          onClick={onClose}
-          className="mt-4 w-full rounded-xl bg-[#ff741c] py-3 text-sm font-bold text-white"
-        >
-          Continue to STORYVOID
-        </button>
-
-        <p className="mt-2 text-center text-[10px] text-gray-500">
-          Tap any poster to explore
+        <p className="text-center text-[11px] text-gray-500">
+          {currentIndex + 1} / {promos.length}
         </p>
+
       </div>
     </div>
   );
 };
+        
