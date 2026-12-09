@@ -1,6 +1,6 @@
-import { useState, useEffect, useRef } from 'react';
+
+import { useState, useEffect } from 'react';
 import { EpisodeList } from './EpisodeList';
-import { AdMobService } from '../services/adMobService';
 
 interface HomeTabProps {
   genres: string[];
@@ -21,7 +21,10 @@ interface HomeTabProps {
   currentPlayingEpisode?: any;
   isPlaying?: boolean;
   userEmail?: string;
-  onAddCoins?: (amount: number) => Promise<boolean>;
+  onWatchAd?: () => void;
+  adsWatched?: number;
+  adMessage?: string;
+  isClaimingReward?: boolean;
   coinBalance?: number;
   onOpenProfile?: () => void;
 }
@@ -45,7 +48,10 @@ export const HomeTab: React.FC<HomeTabProps> = ({
   currentPlayingEpisode,
   isPlaying,
   userEmail = 'guest',
-  onAddCoins,
+  onWatchAd,
+  adsWatched = 0,
+  adMessage = '',
+  isClaimingReward = false,
 }) => {
   const [promoTitle, setPromoTitle] = useState('');
   const [promoMediaUrl, setPromoMediaUrl] = useState('');
@@ -53,19 +59,8 @@ export const HomeTab: React.FC<HomeTabProps> = ({
   const [isPromoEnabled, setIsPromoEnabled] = useState(true);
   const [isFeaturedEnabled, setIsFeaturedEnabled] = useState(true);
 
-  // AD STATES
-  const [adsWatched, setAdsWatched] = useState(0);
-  const [adMessage, setAdMessage] = useState('');
-  const [isClaimingReward, setIsClaimingReward] = useState(false);
-
-  // Prevent duplicate reward calls
-  const claimLockRef = useRef(false);
-
-  const todayKey = new Date().toDateString();
-  const userAdKey = `storyvoid_ads_${userEmail || 'guest'}`;
-  const userDateKey = `storyvoid_date_${userEmail || 'guest'}`;
-
-  // LOAD PROMO AND DAILY AD DATA
+  // LOAD PROMO SETTINGS ONLY
+  // Daily ad count is managed centrally by App.tsx + Supabase.
   useEffect(() => {
     try {
       setPromoTitle(localStorage.getItem('storyvoid_promo_title') || '');
@@ -79,112 +74,15 @@ export const HomeTab: React.FC<HomeTabProps> = ({
       setIsFeaturedEnabled(
         localStorage.getItem('storyvoid_featured_enabled') !== 'false'
       );
-
-      const lastClaimDate = localStorage.getItem(userDateKey);
-      const watchedCount = parseInt(
-        localStorage.getItem(userAdKey) || '0',
-        10
-      );
-
-      if (lastClaimDate !== todayKey) {
-        localStorage.setItem(userDateKey, todayKey);
-        localStorage.setItem(userAdKey, '0');
-        setAdsWatched(0);
-        setAdMessage('');
-      } else {
-        setAdsWatched(watchedCount);
-        if (watchedCount >= 5) {
-          setAdMessage(
-            '✨ Daily limit reached! (5/5 ads watched). Come back tomorrow.'
-          );
-        } else if (watchedCount > 0) {
-          setAdMessage(
-            `📺 You have watched ${watchedCount}/5 ads today.`
-          );
-        }
-      }
     } catch (err) {
       console.error('Error loading config:', err);
     }
-  }, [todayKey, userEmail, userAdKey, userDateKey]);
-
-  // WATCH REWARDED AD BUTTON
-  const handleWatchAdClick = async () => {
-    if (isClaimingReward || claimLockRef.current) return;
-
-    const currentWatched = parseInt(
-      localStorage.getItem(userAdKey) || '0',
-      10
-    );
-    const lastClaimDate = localStorage.getItem(userDateKey);
-
-    if (lastClaimDate !== todayKey) {
-      localStorage.setItem(userDateKey, todayKey);
-      localStorage.setItem(userAdKey, '0');
-      setAdsWatched(0);
-    }
-
-    if (currentWatched >= 5 && lastClaimDate === todayKey) {
-      alert('Aap aaj ki daily limit (5 ads) poori kar chuke hain!');
-      return;
-    }
-
-    try {
-      setIsClaimingReward(true);
-      claimLockRef.current = true;
-      setAdMessage('Loading rewarded ad...');
-
-      await AdMobService.initialize();
-      await AdMobService.showRewardedAd(async () => {
-        if (!onAddCoins) {
-          throw new Error('Reward system is not connected.');
-        }
-
-        const success = await onAddCoins(6);
-
-        if (!success) {
-          setAdMessage('❌ Coins could not be added. Please try again.');
-          return;
-        }
-
-        let updatedWatched = 0;
-        const freshClaimDate = localStorage.getItem(userDateKey);
-
-        if (freshClaimDate === todayKey) {
-          updatedWatched = parseInt(
-            localStorage.getItem(userAdKey) || '0',
-            10
-          );
-        }
-
-        updatedWatched += 1;
-        localStorage.setItem(userAdKey, String(updatedWatched));
-        localStorage.setItem(userDateKey, todayKey);
-
-        setAdsWatched(updatedWatched);
-
-        if (updatedWatched < 5) {
-          setAdMessage(
-            `🎉 Reward claimed! (+6 coins added). ${5 - updatedWatched} left today.`
-          );
-        } else {
-          setAdMessage(
-            '🔥 Daily quota completed! You earned 30 coins today.'
-          );
-        }
-      });
-    } catch (error: any) {
-      console.error('Reward claim failed:', error);
-      setAdMessage('⚠️ Failed to claim reward.');
-    } finally {
-      setIsClaimingReward(false);
-      claimLockRef.current = false;
-    }
-  };
+  }, []);
 
   const isVideoFile = (url: string) => {
     if (!url) return false;
     const lower = url.toLowerCase();
+
     return (
       lower.endsWith('.mp4') ||
       lower.endsWith('.webm') ||
@@ -192,6 +90,8 @@ export const HomeTab: React.FC<HomeTabProps> = ({
       lower.includes('video')
     );
   };
+
+  const dailyLimitReached = adsWatched >= 5;
 
   return (
     <div className="space-y-4 pb-20 relative">
@@ -343,17 +243,17 @@ export const HomeTab: React.FC<HomeTabProps> = ({
               </div>
 
               <button
-                onClick={handleWatchAdClick}
-                disabled={adsWatched >= 5 || isClaimingReward}
+                onClick={onWatchAd}
+                disabled={dailyLimitReached || isClaimingReward || !onWatchAd}
                 className={`shrink-0 rounded-xl px-3.5 py-1.5 text-xs font-black transition-all ${
-                  adsWatched >= 5 || isClaimingReward
+                  dailyLimitReached || isClaimingReward || !onWatchAd
                     ? 'bg-gray-700 text-gray-400 cursor-not-allowed'
                     : 'bg-[#f4bd00] text-black cursor-pointer hover:bg-yellow-400'
                 }`}
               >
                 {isClaimingReward
                   ? 'Loading Ad...'
-                  : adsWatched >= 5
+                  : dailyLimitReached
                     ? 'Limit Reached'
                     : 'Watch Ad'}
               </button>
@@ -362,6 +262,12 @@ export const HomeTab: React.FC<HomeTabProps> = ({
             {adMessage && (
               <p className="text-[10px] text-orange-400 font-semibold bg-[#121017] p-1.5 rounded-lg text-center">
                 {adMessage}
+              </p>
+            )}
+
+            {dailyLimitReached && (
+              <p className="text-[10px] text-gray-400 text-center">
+                Daily limit completed. Come back tomorrow!
               </p>
             )}
           </div>
@@ -431,4 +337,4 @@ export const HomeTab: React.FC<HomeTabProps> = ({
     </div>
   );
 };
-                                        
+            
