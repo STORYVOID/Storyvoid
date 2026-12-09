@@ -1,9 +1,10 @@
+
 import React from 'react';
 
 interface AppHeaderProps {
   coins: number;
   onOpenCoinStore: () => void;
-  onOpenProfile?: () => void; // Optional prop to open profile tab
+  onOpenProfile?: () => void;
 }
 
 export const AppHeader: React.FC<AppHeaderProps> = ({
@@ -23,17 +24,26 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
           </p>
         </div>
 
-        <button
-          onClick={onOpenProfile ? onOpenProfile : onOpenCoinStore}
-          className="flex items-center gap-1.5 bg-[#202938] border border-[#343d4c] rounded-full px-3 py-1.5 text-white cursor-pointer hover:border-orange-500 transition-all"
-          title="Go to Profile & Coins"
-        >
-          <span className="text-sm">🟡</span>
-          <span className="font-bold text-xs">{coins} Coins</span>
-          <span className="bg-[#ff741c] rounded-full w-5 h-5 flex items-center justify-center text-xs font-bold">
+        <div className="flex items-center gap-1.5 bg-[#202938] border border-[#343d4c] rounded-full px-2 py-1.5 text-white">
+          <button
+            type="button"
+            onClick={onOpenProfile}
+            className="flex items-center gap-1.5 cursor-pointer"
+            title="Go to Profile"
+          >
+            <span className="text-sm">🟡</span>
+            <span className="font-bold text-xs">{coins} Coins</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenCoinStore}
+            className="bg-[#ff741c] rounded-full w-5 h-5 flex items-center justify-center text-xs font-bold text-white cursor-pointer hover:bg-orange-600"
+            title="Buy Coins"
+          >
             +
-          </span>
-        </button>
+          </button>
+        </div>
       </div>
     </header>
   );
