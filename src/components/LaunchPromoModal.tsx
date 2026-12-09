@@ -53,7 +53,6 @@ export const LaunchPromoModal: React.FC<Props> = ({ onClose }) => {
 
   const currentPromo = promos[currentIndex];
 
-  // X closes current poster and opens the next one
   const handleClosePoster = () => {
     if (currentIndex < promos.length - 1) {
       setCurrentIndex(prev => prev + 1);
@@ -63,65 +62,35 @@ export const LaunchPromoModal: React.FC<Props> = ({ onClose }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/90 p-3">
+    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/90 px-4 py-6">
 
-      <div className="relative w-full max-w-md rounded-3xl bg-[#16131c] border border-white/10 p-3 shadow-2xl">
+      <div className="relative w-full max-w-[380px]">
 
-        {/* CLOSE / NEXT POSTER */}
+        {/* CLOSE BUTTON */}
         <button
           onClick={handleClosePoster}
           aria-label="Close poster"
-          className="absolute -right-2 -top-3 z-30 flex h-11 w-11 items-center justify-center rounded-full bg-[#302a39] border border-white/20 text-white text-2xl shadow-xl active:scale-90"
+          className="absolute -right-2 -top-3 z-30 flex h-11 w-11 items-center justify-center rounded-full bg-[#25212d] border border-white/20 text-white text-3xl shadow-xl active:scale-90"
         >
           ×
         </button>
 
-        {/* HEADER */}
-        <div className="mb-3 pr-10">
-          <h2 className="text-xl font-black text-white">
-            Special for you ✨
-          </h2>
-
-          <p className="text-xs text-gray-400 mt-1">
-            Discover something interesting
-          </p>
-        </div>
-
-        {/* ONE LARGE POSTER AT A TIME */}
+        {/* POSTER IMAGE */}
         <a
           key={currentPromo.slot}
           href={currentPromo.target_url || undefined}
           target="_blank"
           rel="noopener noreferrer"
-          className="block w-full overflow-hidden rounded-2xl bg-black border border-white/10"
+          className="block w-full overflow-hidden rounded-2xl"
         >
           <img
             src={currentPromo.image_url}
-            alt="STORYVOID Promotion"
-            className="block w-full h-auto max-h-[65vh] object-contain"
+            alt="Promotion"
+            className="block w-full h-auto max-h-[78vh] object-contain rounded-2xl"
           />
         </a>
-
-        {/* POSTER INDICATORS */}
-        <div className="flex items-center justify-center gap-2 mt-4 mb-2">
-          {promos.map((promo, index) => (
-            <span
-              key={promo.slot}
-              className={`h-2 rounded-full transition-all ${
-                index === currentIndex
-                  ? 'w-6 bg-[#ff741c]'
-                  : 'w-2 bg-gray-600'
-              }`}
-            />
-          ))}
-        </div>
-
-        <p className="text-center text-[11px] text-gray-500">
-          {currentIndex + 1} / {promos.length}
-        </p>
 
       </div>
     </div>
   );
 };
-        
