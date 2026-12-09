@@ -15,9 +15,11 @@ export const NewStoryTab: React.FC<NewStoryTabProps> = ({
   const [genre, setGenre] = useState('Fantasy');
   const [description, setDescription] = useState('');
   const [posterFile, setPosterFile] = useState<File | null>(null);
+  const [audioFile, setAudioFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
 
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const posterInputRef = useRef<HTMLInputElement>(null);
+  const audioInputRef = useRef<HTMLInputElement>(null);
 
   const genresList = [
     'Fantasy', 'Romance', 'Crime', 'Thriller',
@@ -28,8 +30,8 @@ export const NewStoryTab: React.FC<NewStoryTabProps> = ({
   const handleCreateStory = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!title.trim() || !posterFile) {
-      alert('Bhai, Story Title aur Poster select karna zaroori hai!');
+    if (!title.trim() || !posterFile || !audioFile) {
+      alert('Bhai, Story Title, Poster aur Episode 1 MP3 select karna zaroori hai!');
       return;
     }
 
@@ -38,50 +40,91 @@ export const NewStoryTab: React.FC<NewStoryTabProps> = ({
       return;
     }
 
+    if (!audioFile.name.toLowerCase().endsWith('.mp3')) {
+      alert('Sirf MP3 audio file upload kar sakte ho!');
+      return;
+    }
+
     let uploadedPosterPath: string | null = null;
+    let uploadedAudioPath: string | null = null;
 
     try {
       setLoading(true);
 
-      // Create safe file names
       const safeTitle = title.trim()
         .normalize('NFKD')
         .replace(/[^\w-]+/g, '-')
-        .replace(/-+/g, '-');
+        .replace(/-+/g, '-')
+        .replace(/^-|-$/g, '');
 
-      const extension = posterFile.name.split('.').pop()?.toLowerCase() || 'jpg';
+      if (!safeTitle) {
+        throw new Error('Please enter a valid story title.');
+      }
 
-      const uniqueFileName =
-        `${safeTitle}-${Date.now()}.${extension}`;
+      const timestamp = Date.now();
 
-      // Upload poster directly to Supabase
-      const filePath = `posters/${uniqueFileName}`;
+      // Poster file path
+      const posterExtension =
+        posterFile.name.split('.').pop()?.toLowerCase() || 'jpg';
 
-      const { error: uploadError } = await supabase.storage
+      const posterFileName =
+        `${safeTitle}-${timestamp}.${posterExtension}`;
+
+      const posterPath = `posters/${posterFileName}`;
+
+      // Upload real poster to Supabase
+      const { error: posterUploadError } = await supabase.storage
         .from('Episode')
-        .upload(filePath, posterFile, {
+        .upload(posterPath, posterFile, {
           contentType: posterFile.type,
           upsert: false
         });
 
-      if (uploadError) {
-        throw uploadError;
+      if (posterUploadError) {
+        throw posterUploadError;
       }
 
-      uploadedPosterPath = filePath;
+      uploadedPosterPath = posterPath;
 
-      // Generate automatic public poster URL
-      const { data: publicUrlData } = supabase.storage
+      const { data: posterUrlData } = supabase.storage
         .from('Episode')
-        .getPublicUrl(filePath);
+        .getPublicUrl(posterPath);
 
-      const generatedPosterUrl = publicUrlData.publicUrl;
+      const generatedPosterUrl = posterUrlData.publicUrl;
 
       if (!generatedPosterUrl) {
         throw new Error('Poster URL generate nahi hua!');
       }
 
-      // Save story in database
+      // Real Episode 1 MP3 file path
+      const audioPath =
+        `${safeTitle}/Episode-1-Pilot-${timestamp}.mp3`;
+
+      // Upload actual MP3 to Supabase
+      const { error: audioUploadError } = await supabase.storage
+        .from('Episode')
+        .upload(audioPath, audioFile, {
+          contentType: 'audio/mpeg',
+          upsert: false
+        });
+
+      if (audioUploadError) {
+        throw audioUploadError;
+      }
+
+      uploadedAudioPath = audioPath;
+
+      const { data: audioUrlData } = supabase.storage
+        .from('Episode')
+        .getPublicUrl(audioPath);
+
+      const generatedAudioUrl = audioUrlData.publicUrl;
+
+      if (!generatedAudioUrl) {
+        throw new Error('Audio URL generate nahi hua!');
+      }
+
+      // Save story with actual Episode 1 audio
       const { error: databaseError } = await supabase
         .from('stories')
         .insert([
@@ -89,7 +132,7 @@ export const NewStoryTab: React.FC<NewStoryTabProps> = ({
             title: title.trim(),
             episode_title: 'Episode 1: Pilot',
             coin_price: 0,
-            audio_url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3',
+            audio_url: generatedAudioUrl,
             genre: genre,
             description: description.trim(),
             poster_url: generatedPosterUrl
@@ -101,16 +144,21 @@ export const NewStoryTab: React.FC<NewStoryTabProps> = ({
       }
 
       setSuccessMessage(
-        '✨ New Story & Poster successfully published!'
+        '✨ New Story, Poster & Real Episode 1 MP3 successfully published!'
       );
 
       setTitle('');
       setGenre('Fantasy');
       setDescription('');
       setPosterFile(null);
+      setAudioFile(null);
 
-      if (fileInputRef.current) {
-        fileInputRef.current.value = '';
+      if (posterInputRef.current) {
+        posterInputRef.current.value = '';
+      }
+
+      if (audioInputRef.current) {
+        audioInputRef.current.value = '';
       }
 
       fetchStories();
@@ -120,14 +168,19 @@ export const NewStoryTab: React.FC<NewStoryTabProps> = ({
     } catch (err: any) {
       console.error('Error creating story:', err);
 
-      // Remove uploaded poster if database save fails
-      if (uploadedPosterPath) {
+      // Remove uploaded files if story creation fails
+      const filesToRemove = [
+        uploadedPosterPath,
+        uploadedAudioPath
+      ].filter((path): path is string => Boolean(path));
+
+      if (filesToRemove.length > 0) {
         const { error: cleanupError } = await supabase.storage
           .from('Episode')
-          .remove([uploadedPosterPath]);
+          .remove(filesToRemove);
 
         if (cleanupError) {
-          console.error('Poster cleanup error:', cleanupError);
+          console.error('Storage cleanup error:', cleanupError);
         }
       }
 
@@ -184,12 +237,12 @@ export const NewStoryTab: React.FC<NewStoryTabProps> = ({
 
       <div>
         <label className="text-[10px] text-gray-400 block mb-2">
-          Select Story Poster
+          Select Story Poster *
         </label>
 
         <div className="bg-[#0f0d13] border border-dashed border-orange-500/50 rounded-xl p-4">
           <input
-            ref={fileInputRef}
+            ref={posterInputRef}
             type="file"
             accept="image/jpeg,image/png,image/webp"
             onChange={e =>
@@ -216,6 +269,39 @@ export const NewStoryTab: React.FC<NewStoryTabProps> = ({
       </div>
 
       <div>
+        <label className="text-[10px] text-gray-400 block mb-2">
+          Upload Real Episode 1 MP3 *
+        </label>
+
+        <div className="bg-[#0f0d13] border border-dashed border-orange-500/50 rounded-xl p-4">
+          <input
+            ref={audioInputRef}
+            type="file"
+            accept=".mp3,audio/mpeg"
+            onChange={e =>
+              setAudioFile(e.target.files?.[0] || null)
+            }
+            className="w-full text-xs text-gray-300 file:bg-orange-500 file:text-white file:border-0 file:rounded-lg file:px-3 file:py-2 file:mr-3 file:font-bold"
+            required
+          />
+
+          {audioFile && (
+            <div className="mt-3 text-xs text-orange-400 break-all">
+              🎵 {audioFile.name}
+
+              <p className="text-gray-500 mt-1">
+                {(audioFile.size / (1024 * 1024)).toFixed(2)} MB
+              </p>
+            </div>
+          )}
+        </div>
+
+        <p className="text-[10px] text-gray-500 mt-2">
+          Your original Episode 1 MP3 will upload to the Supabase Episode bucket. Demo audio is not used.
+        </p>
+      </div>
+
+      <div>
         <label className="text-[10px] text-gray-400 block mb-1">
           Series Description
         </label>
@@ -234,8 +320,8 @@ export const NewStoryTab: React.FC<NewStoryTabProps> = ({
         className="w-full bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white font-bold py-3 rounded-xl text-xs transition-all shadow-lg cursor-pointer"
       >
         {loading
-          ? '⏳ Uploading Poster & Creating Story...'
-          : '✨ Upload Poster & Create Story'}
+          ? '⏳ Uploading Poster & MP3...'
+          : '✨ Upload Poster & Episode 1'}
       </button>
     </form>
   );
