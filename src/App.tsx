@@ -29,7 +29,7 @@ export default function App() {
   const [selectedStoryTitle, setSelectedStoryTitle] = useState('');
   const [selectedGenreFilter, setSelectedGenreFilter] = useState('All');
 
-  // SHARED AD STATES FOR HOME & PROFILE SYNC
+  // SHARED AD STATES
   const [adsWatched, setAdsWatched] = useState(0);
   const [adMessage, setAdMessage] = useState('');
   const [isClaimingReward, setIsClaimingReward] = useState(false);
@@ -64,34 +64,32 @@ export default function App() {
     setModalConfig({ isOpen: true, title, message, isSuccess });
   };
 
-  const todayKey = new Date().toDateString();
-  const userAdKey = `storyvoid_ads_${userEmail || 'guest'}`;
-  const userDateKey = `storyvoid_date_${userEmail || 'guest'}`;
-
-  // LOAD DAILY AD COUNT
-  useEffect(() => {
+  // FETCH DAILY AD COUNT DIRECTLY FROM SUPABASE
+  const fetchAdRewardStatus = async (): Promise<number | null> => {
     try {
-      const lastClaimDate = localStorage.getItem(userDateKey);
-      const watchedCount = parseInt(localStorage.getItem(userAdKey) || '0', 10);
+      const { data, error } = await supabase.rpc('get_ad_reward_status');
 
-      if (lastClaimDate !== todayKey) {
-        localStorage.setItem(userDateKey, todayKey);
-        localStorage.setItem(userAdKey, '0');
-        setAdsWatched(0);
-        setAdMessage('');
+      if (error) throw error;
+
+      const count = Math.max(0, Math.min(5, Number(data) || 0));
+
+      setAdsWatched(count);
+
+      if (count >= 5) {
+        setAdMessage('✨ Daily limit reached! (5/5 ads watched). Come back tomorrow.');
+      } else if (count > 0) {
+        setAdMessage(`📺 You have watched ${count}/5 ads today.`);
       } else {
-        setAdsWatched(watchedCount);
-
-        if (watchedCount >= 5) {
-          setAdMessage('✨ Daily limit reached! (5/5 ads watched). Come back tomorrow.');
-        } else if (watchedCount > 0) {
-          setAdMessage(`📺 You have watched ${watchedCount}/5 ads today.`);
-        }
+        setAdMessage('');
       }
+
+      return count;
     } catch (err) {
-      console.error('Error loading ad state:', err);
+      console.error('Daily ad status error:', err);
+      setAdMessage('⚠️ Could not load daily ad status. Please try again.');
+      return null;
     }
-  }, [userEmail, todayKey, userAdKey, userDateKey]);
+  };
 
   // FETCH USER WALLET AND UNLOCKED EPISODES
   const fetchUserWallet = async (userId: string) => {
@@ -124,6 +122,8 @@ export default function App() {
       setUserEmail('');
       setIsAdmin(false);
       setCoins(30);
+      setAdsWatched(0);
+      setAdMessage('');
       setUnlockedEpisodes({});
       return;
     }
@@ -132,7 +132,10 @@ export default function App() {
     setUserEmail((user.email || '').toLowerCase());
     setIsAdmin(user.app_metadata?.role === 'admin');
 
-    await fetchUserWallet(user.id);
+    await Promise.all([
+      fetchUserWallet(user.id),
+      fetchAdRewardStatus(),
+    ]);
   };
 
   // SUPABASE AD REWARD FUNCTION
@@ -163,7 +166,20 @@ export default function App() {
 
     } catch (err: any) {
       console.error('Ad reward error:', err);
-      showMessage('Reward Failed', err.message || 'Coins could not be added.');
+
+      await fetchAdRewardStatus();
+
+      const errorText = String(err.message || '');
+
+      if (errorText.includes('Daily ad limit reached')) {
+        showMessage(
+          'Daily Limit Reached',
+          'Aap aaj ki 5 ads ki limit poori kar chuke hain. Kal phir try karein.'
+        );
+      } else {
+        showMessage('Reward Failed', errorText || 'Coins could not be added.');
+      }
+
       return false;
     }
   };
@@ -172,23 +188,29 @@ export default function App() {
   const handleWatchAdClick = async () => {
     if (isClaimingReward || claimLockRef.current) return;
 
-    const currentWatched = parseInt(localStorage.getItem(userAdKey) || '0', 10);
-    const lastClaimDate = localStorage.getItem(userDateKey);
-
-    if (lastClaimDate !== todayKey) {
-      localStorage.setItem(userDateKey, todayKey);
-      localStorage.setItem(userAdKey, '0');
-      setAdsWatched(0);
-    }
-
-    if (currentWatched >= 5 && lastClaimDate === todayKey) {
-      showMessage('Limit Reached', 'Aap aaj ki daily limit (5 ads) poori kar chuke hain!');
-      return;
-    }
-
     try {
       setIsClaimingReward(true);
       claimLockRef.current = true;
+
+      // Always check the actual database count before showing an ad.
+      const currentWatched = await fetchAdRewardStatus();
+
+      if (currentWatched === null) {
+        showMessage(
+          'Connection Error',
+          'Daily ad limit check nahi ho paya. Internet check karke dobara try karein.'
+        );
+        return;
+      }
+
+      if (currentWatched >= 5) {
+        showMessage(
+          'Limit Reached',
+          'Aap aaj ki daily limit (5 ads) poori kar chuke hain!'
+        );
+        return;
+      }
+
       setAdMessage('Loading rewarded ad...');
 
       const { AdMobService } = await import('./services/adMobService');
@@ -203,26 +225,33 @@ export default function App() {
           return;
         }
 
-        let updatedWatched = 0;
-        const freshClaimDate = localStorage.getItem(userDateKey);
+        // Get the updated count from the database.
+        const updatedWatched = await fetchAdRewardStatus();
 
-        if (freshClaimDate === todayKey) {
-          updatedWatched = parseInt(localStorage.getItem(userAdKey) || '0', 10);
+        if (updatedWatched === null) {
+          setAdMessage('✅ Coins added! Daily count will refresh when you reopen the app.');
+          showMessage('Reward Claimed!', '+6 coins added successfully!', true);
+          return;
         }
 
-        updatedWatched += 1;
-
-        localStorage.setItem(userAdKey, String(updatedWatched));
-        localStorage.setItem(userDateKey, todayKey);
-
-        setAdsWatched(updatedWatched);
-
         if (updatedWatched < 5) {
-          setAdMessage(`🎉 Reward claimed! (+6 coins added). ${5 - updatedWatched} left today.`);
-          showMessage('Reward Claimed!', `+6 coins added! (${updatedWatched}/5 ads watched today)`, true);
+          setAdMessage(
+            `🎉 Reward claimed! (+6 coins added). ${5 - updatedWatched} left today.`
+          );
+
+          showMessage(
+            'Reward Claimed!',
+            `+6 coins added! (${updatedWatched}/5 ads watched today)`,
+            true
+          );
         } else {
           setAdMessage('🔥 Daily quota completed! You earned 30 coins today.');
-          showMessage('Limit Reached', 'Daily quota completed! You earned 30 coins today.', true);
+
+          showMessage(
+            'Limit Reached',
+            'Daily quota completed! You earned 30 coins today.',
+            true
+          );
         }
       });
 
@@ -230,6 +259,8 @@ export default function App() {
       console.error('Reward claim failed:', error);
       setAdMessage('⚠️ Failed to claim reward.');
       showMessage('Error', 'Failed to load ad. Please try again.');
+      await fetchAdRewardStatus();
+
     } finally {
       setIsClaimingReward(false);
       claimLockRef.current = false;
@@ -586,4 +617,4 @@ export default function App() {
 
     </div>
   );
-}
+    }
