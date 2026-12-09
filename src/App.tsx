@@ -514,8 +514,11 @@ export default function App() {
       if (series[0]) setSelectedStoryTitle(series[0].title);
     },
 
+    // SHARED DAILY AD SYSTEM
     onWatchAd: handleWatchAdClick,
-    onAddCoins: handleAdReward,
+    adsWatched,
+    adMessage,
+    isClaimingReward,
 
     filteredStories: selectedGenreFilter === 'All'
       ? series
@@ -618,3 +621,4 @@ export default function App() {
     </div>
   );
     }
+    
