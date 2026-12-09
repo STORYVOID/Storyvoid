@@ -14,10 +14,10 @@ export const CoinStoreModal: React.FC<CoinStoreModalProps> = ({
   if (!isOpen) return null;
 
   const coinPacks = [
-    { coins: 50, price: 29 },
-    { coins: 150, price: 79 },
-    { coins: 400, price: 199 },
-    { coins: 1000, price: 449 },
+    { coins: 100, price: 29 },
+    { coins: 350, price: 99 },
+    { coins: 600, price: 149 },
+    { coins: 900, price: 199 },
   ];
 
   return (
