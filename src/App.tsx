@@ -562,8 +562,8 @@ export default function App() {
 
       {isCoinStoreOpen && (
         <CoinStoreModal
+          isOpen={isCoinStoreOpen}
           onClose={() => setIsCoinStoreOpen(false)}
-          coins={coins}
           onBuyCoins={() => {}}
         />
       )}
@@ -586,5 +586,4 @@ export default function App() {
 
     </div>
   );
-      }
-        
+}
