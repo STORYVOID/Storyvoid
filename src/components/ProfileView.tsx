@@ -32,6 +32,13 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [profileError, setProfileError] = useState('');
   const [profileMessage, setProfileMessage] = useState('');
 
+  const coinPacks = [
+    { coins: 100, price: 29 },
+    { coins: 350, price: 99 },
+    { coins: 600, price: 149 },
+    { coins: 900, price: 199 },
+  ];
+
   useEffect(() => {
     let active = true;
 
@@ -59,7 +66,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
         let savedUsername = data?.username || '';
 
-        // Existing account without a profile row
         if (!data) {
           const { error: insertError } = await supabase
             .from('profiles')
@@ -251,20 +257,45 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </div>
       </div>
 
-      {/* Buy Coins Button - Coming Soon */}
-      <div>
-        <button
-          disabled
-          className="w-full bg-[#16131c] text-gray-400 p-4 rounded-2xl font-bold text-xs shadow-md border border-gray-800 flex items-center justify-between cursor-not-allowed opacity-80"
-        >
-          <div className="flex items-center space-x-2">
-            <span className="text-xl">💳</span>
-            <span>Buy Coins (UPI / GPay)</span>
-          </div>
-          <span className="bg-orange-500/20 text-orange-400 text-[10px] font-extrabold px-2.5 py-1 rounded-full uppercase tracking-wider border border-orange-500/30">
-            Coming Soon 🚀
+      {/* Coin Packs - Coming Soon */}
+      <div className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 shadow-lg space-y-3">
+        <div className="flex items-center justify-between">
+          <h3 className="text-xs font-black text-orange-400 uppercase tracking-wider">
+            💰 Buy Coins
+          </h3>
+          <span className="bg-orange-500/20 text-orange-400 text-[9px] font-extrabold px-2 py-1 rounded-full border border-orange-500/30">
+            COMING SOON
           </span>
-        </button>
+        </div>
+
+        <p className="text-[10px] text-gray-400">
+          Choose your coin pack. Purchases will be available soon.
+        </p>
+
+        <div className="grid grid-cols-2 gap-2.5">
+          {coinPacks.map((pack) => (
+            <div
+              key={pack.coins}
+              className="p-3 rounded-xl border border-gray-800 bg-[#121017] text-center"
+            >
+              <div className="text-yellow-400 text-sm font-black">
+                🟡 {pack.coins} Coins
+              </div>
+
+              <div className="text-xs font-bold text-white mt-1">
+                ₹{pack.price}
+              </div>
+
+              <div className="text-[10px] text-orange-400 font-bold mt-2">
+                COMING SOON
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <p className="text-[10px] text-center text-gray-500">
+          No payment will be charged and no coins will be added.
+        </p>
       </div>
 
       {/* Earn Free Coins */}
@@ -316,4 +347,4 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     </div>
   );
 };
-              
+        
