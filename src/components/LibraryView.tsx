@@ -13,6 +13,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   series,
   onSelectStory,
   onEpisodeClick,
+  userEmail,
 }) => {
   const [activeSubTab, setActiveSubTab] = useState<'following' | 'history'>('following');
   const [followedSeriesIds, setFollowedSeriesIds] = useState<string[]>([]);
@@ -20,6 +21,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const [loadingFollows, setLoadingFollows] = useState(true);
   const [followError, setFollowError] = useState('');
 
+  // LOAD FOLLOWED STORIES
   useEffect(() => {
     let active = true;
 
@@ -75,62 +77,66 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     };
   }, []);
 
+  // UPDATE FOLLOWS WHEN AUTH CHANGES
   useEffect(() => {
-    try {
-      const { data: authListener } = supabase.auth.onAuthStateChange(
-        () => {
-          supabase.auth.getUser().then(({ data }) => {
-            const userId = data.user?.id;
+    const { data: authListener } = supabase.auth.onAuthStateChange(
+      () => {
+        supabase.auth.getUser().then(({ data }) => {
+          const userId = data.user?.id;
 
-            if (!userId) {
-              setFollowedSeriesIds([]);
-              return;
-            }
+          if (!userId) {
+            setFollowedSeriesIds([]);
+            return;
+          }
 
-            supabase
-              .from('story_follows')
-              .select('series_id')
-              .eq('user_id', userId)
-              .then(({ data: follows, error }) => {
-                if (!error) {
-                  setFollowedSeriesIds(
-                    (follows || []).map((item: any) => item.series_id)
-                  );
-                }
-              });
-          });
-        }
-      );
+          supabase
+            .from('story_follows')
+            .select('series_id')
+            .eq('user_id', userId)
+            .then(({ data: follows, error }) => {
+              if (!error) {
+                setFollowedSeriesIds(
+                  (follows || []).map((item: any) => item.series_id)
+                );
+              }
+            });
+        });
+      }
+    );
 
-      return () => {
-        authListener.subscription.unsubscribe();
-      };
-    } catch (error) {
-      console.error('Library auth listener error:', error);
-    }
+    return () => {
+      authListener.subscription.unsubscribe();
+    };
   }, []);
 
   const followedSeriesList = series.filter((story: any) =>
     followedSeriesIds.includes(story.series_id)
   );
 
+  // LOAD HISTORY USING THE SAME EMAIL KEY AS APP.TSX
   useEffect(() => {
-    try {
-      const userKey = 'storyvoid_history_' + (
-        typeof window !== 'undefined'
-          ? localStorage.getItem('storyvoid_email') || 'guest'
-          : 'guest'
-      ).toLowerCase();
+    setHistoryEpisodes([]);
 
+    try {
+      const normalizedEmail = (userEmail || 'guest')
+        .trim()
+        .toLowerCase();
+
+      const userKey = `storyvoid_history_${normalizedEmail}`;
       const savedHistory = localStorage.getItem(userKey);
 
       if (savedHistory) {
-        setHistoryEpisodes(JSON.parse(savedHistory));
+        const parsedHistory = JSON.parse(savedHistory);
+
+        if (Array.isArray(parsedHistory)) {
+          setHistoryEpisodes(parsedHistory);
+        }
       }
     } catch (err) {
       console.error('Error loading library history:', err);
+      setHistoryEpisodes([]);
     }
-  }, []);
+  }, [userEmail]);
 
   return (
     <div className="space-y-4 pb-20">
@@ -260,4 +266,4 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     </div>
   );
 };
-          
+      
