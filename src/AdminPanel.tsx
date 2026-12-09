@@ -1,8 +1,11 @@
+
 import React, { useState } from 'react';
+
 import { AddEpisodeTab } from './components/admin/AddEpisodeTab';
 import { NewStoryTab } from './components/admin/NewStoryTab';
 import { AdminUsersTab } from './components/AdminUsersTab';
 import { AdminManageTab } from './components/AdminManageTab';
+import { AdminLaunchAdsTab } from './components/AdminLaunchAdsTab';
 
 interface AdminPanelProps {
   stories: any[];
@@ -15,6 +18,7 @@ type AdminTab =
   | 'story'
   | 'banner'
   | 'promo'
+  | 'launch'
   | 'users'
   | 'manage';
 
@@ -58,6 +62,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     new Set(stories.map((story) => story.title))
   );
 
+  // SAVE FEATURED BANNER
   const handleSaveBanner = (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -79,6 +84,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     setSuccessMessage('Featured banner updated successfully!');
   };
 
+  // SAVE PROMOTIONAL BANNER
   const handleSavePromoBanner = (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -105,6 +111,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     setSuccessMessage('Promotional banner updated successfully!');
   };
 
+  // ADMIN TAB DESIGN
   const tabClass = (tab: AdminTab) =>
     `py-2 px-3 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer transition-all ${
       activeAdminTab === tab
@@ -115,15 +122,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   return (
     <div className="space-y-4 max-w-xl mx-auto px-3 pb-12">
 
+      {/* ADMIN HEADER */}
       <div className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 text-center shadow-lg">
         <h2 className="text-sm font-black text-orange-500 uppercase tracking-wider">
           🛠️ STORYVOID ADMIN COMMAND CENTER
         </h2>
+
         <p className="text-[10px] text-gray-400 mt-0.5">
           Manage your audio series, featured banners & users
         </p>
       </div>
 
+      {/* ADMIN NAVIGATION */}
       <div className="flex overflow-x-auto space-x-2 pb-1 scrollbar-none">
 
         <button
@@ -155,6 +165,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         </button>
 
         <button
+          onClick={() => setActiveAdminTab('launch')}
+          className={tabClass('launch')}
+        >
+          🚀 Launch Ads
+        </button>
+
+        <button
           onClick={() => setActiveAdminTab('users')}
           className={tabClass('users')}
         >
@@ -170,6 +187,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
       </div>
 
+      {/* ADD EPISODE */}
       {activeAdminTab === 'episode' && (
         <AddEpisodeTab
           stories={stories}
@@ -178,6 +196,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         />
       )}
 
+      {/* NEW STORY */}
       {activeAdminTab === 'story' && (
         <NewStoryTab
           fetchStories={fetchStories}
@@ -185,20 +204,24 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         />
       )}
 
+      {/* FEATURED BANNER */}
       {activeAdminTab === 'banner' && (
         <form
           onSubmit={handleSaveBanner}
           className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 space-y-3 shadow-lg"
         >
+
           <div className="flex justify-between items-center">
             <h3 className="text-xs font-bold text-orange-400 uppercase tracking-wide">
               ⭐ Set Home Featured / Trending Banner
             </h3>
+
             <label className="flex items-center cursor-pointer gap-2">
               <span className="text-[10px] text-gray-300 font-bold">
                 {isFeaturedEnabled ? '🟢 ON' : '🔴 OFF'}
               </span>
-              <input 
+
+              <input
                 type="checkbox"
                 checked={isFeaturedEnabled}
                 onChange={(e) => setIsFeaturedEnabled(e.target.checked)}
@@ -250,20 +273,24 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         </form>
       )}
 
+      {/* PROMOTIONAL BANNER */}
       {activeAdminTab === 'promo' && (
         <form
           onSubmit={handleSavePromoBanner}
           className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 space-y-3 shadow-lg"
         >
+
           <div className="flex justify-between items-center">
             <h3 className="text-xs font-bold text-orange-400 uppercase tracking-wide">
               📢 Promotional / Social Ad Banner
             </h3>
+
             <label className="flex items-center cursor-pointer gap-2">
               <span className="text-[10px] text-gray-300 font-bold">
                 {isPromoEnabled ? '🟢 ON' : '🔴 OFF'}
               </span>
-              <input 
+
+              <input
                 type="checkbox"
                 checked={isPromoEnabled}
                 onChange={(e) => setIsPromoEnabled(e.target.checked)}
@@ -323,10 +350,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         </form>
       )}
 
+      {/* NEW LAUNCH AD MANAGEMENT */}
+      {activeAdminTab === 'launch' && (
+        <AdminLaunchAdsTab />
+      )}
+
+      {/* USERS */}
       {activeAdminTab === 'users' && (
         <AdminUsersTab />
       )}
 
+      {/* MANAGE */}
       {activeAdminTab === 'manage' && (
         <AdminManageTab
           stories={stories}
@@ -338,4 +372,4 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     </div>
   );
 };
-        
+          
