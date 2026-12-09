@@ -5,7 +5,9 @@ import { supabase } from '../supabaseClient';
 interface Promo {
   slot: number;
   image_url: string;
-  target_url: string;
+  target_url?: string | null;
+  poster_width?: number;
+  image_fit?: 'contain' | 'cover';
 }
 
 interface Props {
@@ -23,14 +25,14 @@ export const LaunchPromoModal: React.FC<Props> = ({ onClose }) => {
     const loadPromos = async () => {
       const { data, error } = await supabase
         .from('launch_promotions')
-        .select('slot,image_url,target_url')
+        .select('slot,image_url,target_url,poster_width,image_fit')
         .eq('is_active', true)
         .order('slot', { ascending: true });
 
       if (!active) return;
 
       if (error) {
-        console.error(error);
+        console.error('Launch poster error:', error);
       } else {
         setPromos(
           (data || []).filter(
@@ -61,12 +63,36 @@ export const LaunchPromoModal: React.FC<Props> = ({ onClose }) => {
     }
   };
 
+  const posterWidth = Math.min(
+    100,
+    Math.max(60, currentPromo.poster_width ?? 100)
+  );
+
+  const posterImage = (
+    <img
+      src={currentPromo.image_url}
+      alt="Promotion poster"
+      className="block w-full h-full"
+      style={{
+        objectFit: currentPromo.image_fit === 'cover'
+          ? 'cover'
+          : 'contain',
+      }}
+    />
+  );
+
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/90 px-4 py-6">
+    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/90 px-3 py-5">
 
-      <div className="relative w-full max-w-[380px]">
+      <div
+        className="relative transition-all duration-200"
+        style={{
+          width: `${posterWidth}%`,
+          maxWidth: '420px',
+        }}
+      >
 
-        {/* CLOSE BUTTON */}
+        {/* CLOSE / NEXT POSTER */}
         <button
           onClick={handleClosePoster}
           aria-label="Close poster"
@@ -75,22 +101,31 @@ export const LaunchPromoModal: React.FC<Props> = ({ onClose }) => {
           ×
         </button>
 
-        {/* POSTER IMAGE */}
-        <a
+        {/* POSTER - LINK OPTIONAL */}
+        <div
           key={currentPromo.slot}
-          href={currentPromo.target_url || undefined}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="block w-full overflow-hidden rounded-2xl"
+          className="w-full overflow-hidden rounded-xl"
+          style={{
+            aspectRatio: '3 / 4',
+            maxHeight: '78vh',
+          }}
         >
-          <img
-            src={currentPromo.image_url}
-            alt="Promotion"
-            className="block w-full h-auto max-h-[78vh] object-contain rounded-2xl"
-          />
-        </a>
+          {currentPromo.target_url?.trim() ? (
+            <a
+              href={currentPromo.target_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="block w-full h-full"
+            >
+              {posterImage}
+            </a>
+          ) : (
+            posterImage
+          )}
+        </div>
 
       </div>
     </div>
   );
 };
+          
