@@ -26,6 +26,34 @@ interface StoryCommentsProps {
 
 const PAGE_SIZE = 20;
 
+function formatRelativeTime(dateString: string) {
+  const seconds = Math.max(
+    0,
+    Math.floor((Date.now() - new Date(dateString).getTime()) / 1000)
+  );
+
+  if (seconds < 5) return 'Just now';
+  if (seconds < 60) return `${seconds} sec ago`;
+
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes} min ago`;
+
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} hr ago`;
+
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days} day${days === 1 ? '' : 's'} ago`;
+
+  const weeks = Math.floor(days / 7);
+  if (weeks < 5) return `${weeks} week${weeks === 1 ? '' : 's'} ago`;
+
+  const months = Math.floor(days / 30);
+  if (months < 12) return `${months} month${months === 1 ? '' : 's'} ago`;
+
+  const years = Math.floor(days / 365);
+  return `${years} year${years === 1 ? '' : 's'} ago`;
+}
+
 export default function StoryComments({ seriesId, onClose }: StoryCommentsProps) {
   const [userId, setUserId] = useState<string | null>(null);
   const [comments, setComments] = useState<DisplayComment[]>([]);
@@ -37,13 +65,27 @@ export default function StoryComments({ seriesId, onClose }: StoryCommentsProps)
   const [sending, setSending] = useState(false);
   const [hasMore, setHasMore] = useState(true);
   const [error, setError] = useState('');
+  const [, setTimeRefresh] = useState(0);
+
+  // Refresh relative timestamps automatically.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setTimeRefresh(value => value + 1);
+    }, 30000);
+
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     let active = true;
+
     supabase.auth.getUser().then(({ data }) => {
       if (active) setUserId(data.user?.id ?? null);
     });
-    return () => { active = false; };
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const loadComments = useCallback(async (reset = false) => {
@@ -103,6 +145,7 @@ export default function StoryComments({ seriesId, onClose }: StoryCommentsProps)
 
     const makeDisplay = (item: CommentRow): DisplayComment => {
       const itemLikes = likes.filter(like => like.comment_id === item.id);
+
       return {
         ...item,
         likesCount: itemLikes.length,
@@ -115,6 +158,7 @@ export default function StoryComments({ seriesId, onClose }: StoryCommentsProps)
 
     replyRows.forEach(reply => {
       if (!reply.parent_id) return;
+
       const list = replyMap.get(reply.parent_id) || [];
       list.push(makeDisplay(reply));
       replyMap.set(reply.parent_id, list);
@@ -241,54 +285,64 @@ export default function StoryComments({ seriesId, onClose }: StoryCommentsProps)
   const renderComment = (comment: DisplayComment, isReply = false) => (
     <div
       key={comment.id}
-      className={`py-3 ${isReply ? 'ml-7 border-l border-white/10 pl-3' : 'border-b border-white/10'}`}
+      className={`py-2 ${isReply ? 'ml-5 border-l border-white/10 pl-3' : 'border-b border-white/10'}`}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-sm font-semibold text-orange-400">
-            @{comment.author_username || 'Listener'}
-          </p>
-          <p className="mt-1 whitespace-pre-wrap break-words text-sm text-white/90">
-            {comment.is_deleted ? 'This comment was deleted' : comment.content}
-          </p>
-          <p className="mt-1 text-xs text-white/40">
-            {new Date(comment.created_at).toLocaleString()}
-          </p>
-        </div>
+      <p className="text-sm font-semibold text-orange-400">
+        @{comment.author_username || 'Listener'}
+      </p>
+
+      <p className={`mt-1 whitespace-pre-wrap break-words text-sm ${
+        comment.is_deleted ? 'italic text-white/40' : 'text-white/90'
+      }`}>
+        {comment.is_deleted ? 'This comment was deleted' : comment.content}
+      </p>
+
+      <div className="mt-2 flex min-h-6 items-center gap-3">
+        {!comment.is_deleted && (
+          <>
+            <button
+              onClick={() => toggleLike(comment)}
+              className={`flex items-center gap-1 text-xs ${
+                comment.likedByMe ? 'text-orange-400' : 'text-white/50'
+              }`}
+            >
+              {comment.likedByMe ? '❤️' : '♡'} {comment.likesCount}
+            </button>
+
+            {!isReply && (
+              <button
+                onClick={() => {
+                  setReplyTo(comment);
+                  setReplyContent('');
+                }}
+                className="text-xs text-white/50"
+              >
+                ↩ Reply
+              </button>
+            )}
+          </>
+        )}
+
+        <span
+          className="text-xs text-white/40"
+          title={new Date(comment.created_at).toLocaleString()}
+        >
+          {formatRelativeTime(comment.created_at)}
+        </span>
+
+        <div className="flex-1" />
 
         {userId === comment.user_id && !comment.is_deleted && (
           <button
             onClick={() => deleteComment(comment)}
-            className="shrink-0 rounded-lg p-2 text-white/50 hover:text-red-400"
+            className="rounded-md p-1 text-sm text-white/40 hover:text-red-400"
             aria-label="Delete comment"
+            title="Delete comment"
           >
             🗑
           </button>
         )}
       </div>
-
-      {!comment.is_deleted && (
-        <div className="mt-2 flex items-center gap-4">
-          <button
-            onClick={() => toggleLike(comment)}
-            className={`flex items-center gap-1 text-xs ${comment.likedByMe ? 'text-orange-400' : 'text-white/50'}`}
-          >
-            {comment.likedByMe ? '❤️' : '♡'} {comment.likesCount}
-          </button>
-
-          {!isReply && (
-            <button
-              onClick={() => {
-                setReplyTo(comment);
-                setReplyContent('');
-              }}
-              className="flex items-center gap-1 text-xs text-white/50"
-            >
-              ↩ Reply
-            </button>
-          )}
-        </div>
-      )}
 
       {comment.replies.map(reply => renderComment(reply, true))}
     </div>
@@ -303,11 +357,12 @@ export default function StoryComments({ seriesId, onClose }: StoryCommentsProps)
         className="flex max-h-[85vh] w-full max-w-lg flex-col rounded-t-3xl border border-white/10 bg-[#16131c] shadow-2xl"
         onClick={event => event.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
+        <div className="flex items-center justify-between border-b border-white/10 px-5 py-3">
           <div>
             <h2 className="text-lg font-bold text-white">Comments</h2>
             <p className="text-xs text-white/40">Story discussion</p>
           </div>
+
           <button
             onClick={onClose}
             className="rounded-full bg-white/10 px-3 py-2 text-white"
@@ -347,13 +402,16 @@ export default function StoryComments({ seriesId, onClose }: StoryCommentsProps)
           )}
         </div>
 
-        <div className="border-t border-white/10 p-4">
+        <div className="border-t border-white/10 p-3">
           {replyTo && (
             <div className="mb-2 flex items-center justify-between rounded-lg bg-white/5 px-3 py-2">
               <p className="text-xs text-orange-400">
                 Replying to @{replyTo.author_username || 'Listener'}
               </p>
-              <button onClick={() => setReplyTo(null)} className="text-white/50">
+              <button
+                onClick={() => setReplyTo(null)}
+                className="text-white/50"
+              >
                 ✕
               </button>
             </div>
@@ -372,6 +430,7 @@ export default function StoryComments({ seriesId, onClose }: StoryCommentsProps)
               rows={2}
               className="max-h-24 min-h-12 flex-1 resize-none rounded-2xl border border-white/10 bg-[#24202d] px-4 py-3 text-sm text-white outline-none placeholder:text-white/35 focus:border-orange-500"
             />
+
             <button
               onClick={replyTo ? sendReply : sendComment}
               disabled={sending || !(replyTo ? replyContent.trim() : content.trim())}
@@ -386,4 +445,4 @@ export default function StoryComments({ seriesId, onClose }: StoryCommentsProps)
     </div>
   );
   }
-            
+      
