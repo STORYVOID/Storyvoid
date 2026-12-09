@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../supabaseClient';
 import StoryComments from './StoryComments';
 
@@ -28,8 +28,28 @@ export const EpisodeList: React.FC<EpisodeListProps> = ({
   const [followLoading, setFollowLoading] = useState(false);
   const [followMessage, setFollowMessage] = useState('');
   const [commentsOpen, setCommentsOpen] = useState(false);
+  const [commentCount, setCommentCount] = useState(0);
 
   const seriesId = selectedStory?.series_id || null;
+
+  const loadCommentCount = useCallback(async () => {
+    if (!seriesId) {
+      setCommentCount(0);
+      return;
+    }
+
+    const { count, error } = await supabase
+      .from('story_comments')
+      .select('id', { count: 'exact', head: true })
+      .eq('series_id', seriesId);
+
+    if (error) {
+      console.error('Comment count error:', error);
+      return;
+    }
+
+    setCommentCount(count || 0);
+  }, [seriesId]);
 
   const loadFollowData = async () => {
     if (!seriesId) {
@@ -83,7 +103,33 @@ export const EpisodeList: React.FC<EpisodeListProps> = ({
 
   useEffect(() => {
     loadFollowData();
-  }, [seriesId]);
+    loadCommentCount();
+  }, [seriesId, loadCommentCount]);
+
+  // Automatically update comment count when comments change.
+  useEffect(() => {
+    if (!seriesId) return;
+
+    const channel = supabase
+      .channel(`comments-count-${seriesId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'story_comments',
+          filter: `series_id=eq.${seriesId}`,
+        },
+        () => {
+          loadCommentCount();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [seriesId, loadCommentCount]);
 
   const toggleFollow = async () => {
     if (!seriesId || followLoading) return;
@@ -272,6 +318,11 @@ export const EpisodeList: React.FC<EpisodeListProps> = ({
           >
             <span className="text-lg">💬</span>
             Comments
+
+            {/* Small comment count badge */}
+            <span className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-[#0e0c12] bg-white px-1 text-[10px] font-extrabold text-[#ff741c]">
+              {commentCount > 99 ? '99+' : commentCount}
+            </span>
           </button>
 
           {commentsOpen && (
@@ -285,4 +336,4 @@ export const EpisodeList: React.FC<EpisodeListProps> = ({
     </div>
   );
 };
-        
+              
