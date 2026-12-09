@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from './supabaseClient';
 
@@ -6,6 +7,7 @@ import { AudioPlayer } from './components/AudioPlayer';
 import { NotificationModal } from './components/NotificationModal';
 import { SplashScreen } from './components/SplashScreen';
 import { CoinStoreModal } from './components/CoinStoreModal';
+import { LaunchPromoModal } from './components/LaunchPromoModal';
 
 import { AppHeader } from './components/AppHeader';
 import { AppTabContent } from './components/AppTabContent';
@@ -16,6 +18,10 @@ import { useStories } from './hooks/useStories';
 export default function App() {
   const [showSplash, setShowSplash] = useState(true);
   const [authReady, setAuthReady] = useState(false);
+
+  const [showLaunchPromos, setShowLaunchPromos] = useState(false);
+  const launchPromoShownRef = useRef(false);
+
   const [activeTab, setActiveTab] = useState<'home' | 'search' | 'library' | 'profile' | 'admin'>('home');
 
   const [coins, setCoins] = useState(30);
@@ -49,7 +55,10 @@ export default function App() {
   const audioRef = useRef<HTMLAudioElement>(null);
   const { stories, loadingStories, fetchStories, series } = useStories();
 
-  const genres = ['All', 'Fantasy', 'Romance', 'Crime', 'Thriller', 'Horror', 'Mystery', 'Action', 'Drama', 'Sci-Fi', 'Comedy'];
+  const genres = [
+    'All', 'Fantasy', 'Romance', 'Crime', 'Thriller',
+    'Horror', 'Mystery', 'Action', 'Drama', 'Sci-Fi', 'Comedy'
+  ];
 
   const showMessage = (title: string, message: string, isSuccess = false) => {
     setModalConfig({ isOpen: true, title, message, isSuccess });
@@ -59,7 +68,7 @@ export default function App() {
   const userAdKey = `storyvoid_ads_${userEmail || 'guest'}`;
   const userDateKey = `storyvoid_date_${userEmail || 'guest'}`;
 
-  // LOAD DAILY AD COUNT ON AUTH/START
+  // LOAD DAILY AD COUNT
   useEffect(() => {
     try {
       const lastClaimDate = localStorage.getItem(userDateKey);
@@ -72,6 +81,7 @@ export default function App() {
         setAdMessage('');
       } else {
         setAdsWatched(watchedCount);
+
         if (watchedCount >= 5) {
           setAdMessage('✨ Daily limit reached! (5/5 ads watched). Come back tomorrow.');
         } else if (watchedCount > 0) {
@@ -95,9 +105,11 @@ export default function App() {
 
       if (unlockedRes.data) {
         const map: Record<string, boolean> = {};
+
         unlockedRes.data.forEach((item: any) => {
           map[item.episode_id] = true;
         });
+
         setUnlockedEpisodes(map);
       }
     } catch (err) {
@@ -123,7 +135,7 @@ export default function App() {
     await fetchUserWallet(user.id);
   };
 
-  // SUPABASE AD REWARD FUNCTION & SHARED HANDLER
+  // SUPABASE AD REWARD FUNCTION
   const handleAdReward = async (amount: number): Promise<boolean> => {
     if (!isLoggedIn) {
       showMessage('Login Required', 'Please login to earn coins.');
@@ -156,7 +168,7 @@ export default function App() {
     }
   };
 
-  // UNIFIED WATCH AD TRIGGER (USED BY BOTH HOME AND PROFILE)
+  // WATCH REWARDED AD
   const handleWatchAdClick = async () => {
     if (isClaimingReward || claimLockRef.current) return;
 
@@ -180,7 +192,9 @@ export default function App() {
       setAdMessage('Loading rewarded ad...');
 
       const { AdMobService } = await import('./services/adMobService');
+
       await AdMobService.initialize();
+
       await AdMobService.showRewardedAd(async () => {
         const success = await handleAdReward(6);
 
@@ -197,6 +211,7 @@ export default function App() {
         }
 
         updatedWatched += 1;
+
         localStorage.setItem(userAdKey, String(updatedWatched));
         localStorage.setItem(userDateKey, todayKey);
 
@@ -210,6 +225,7 @@ export default function App() {
           showMessage('Limit Reached', 'Daily quota completed! You earned 30 coins today.', true);
         }
       });
+
     } catch (error: any) {
       console.error('Reward claim failed:', error);
       setAdMessage('⚠️ Failed to claim reward.');
@@ -240,6 +256,18 @@ export default function App() {
       authListener.subscription.unsubscribe();
     };
   }, []);
+
+  // SHOW PROMOTIONS ONCE AFTER SPLASH AND AUTH INITIALIZATION
+  useEffect(() => {
+    if (
+      !showSplash &&
+      authReady &&
+      !launchPromoShownRef.current
+    ) {
+      launchPromoShownRef.current = true;
+      setShowLaunchPromos(true);
+    }
+  }, [showSplash, authReady]);
 
   // LOGIN
   const handleLogin = async () => {
@@ -408,8 +436,19 @@ export default function App() {
     );
   }
 
+  // GUEST LOGIN SCREEN WITH PROMOTION MODAL
   if (!isLoggedIn) {
-    return <AuthScreen onLogin={handleLogin} />;
+    return (
+      <>
+        <AuthScreen onLogin={handleLogin} />
+
+        {showLaunchPromos && (
+          <LaunchPromoModal
+            onClose={() => setShowLaunchPromos(false)}
+          />
+        )}
+      </>
+    );
   }
 
   const currentSelectedStory = series.find(
@@ -539,6 +578,13 @@ export default function App() {
         />
       )}
 
+      {showLaunchPromos && (
+        <LaunchPromoModal
+          onClose={() => setShowLaunchPromos(false)}
+        />
+      )}
+
     </div>
   );
-}
+      }
+        
