@@ -1,3 +1,4 @@
+File: "src/App.tsx"
 
 import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from './supabaseClient';
@@ -35,6 +36,8 @@ export default function App() {
   const [isClaimingReward, setIsClaimingReward] = useState(false);
   const claimLockRef = useRef(false);
 
+  const [currentUserId, setCurrentUserId] = useState('');
+
   const [modalConfig, setModalConfig] = useState({
     isOpen: false,
     title: '',
@@ -64,7 +67,7 @@ export default function App() {
     setModalConfig({ isOpen: true, title, message, isSuccess });
   };
 
-  // FETCH DAILY AD COUNT DIRECTLY FROM SUPABASE
+  // FETCH DAILY AD COUNT
   const fetchAdRewardStatus = async (): Promise<number | null> => {
     try {
       const { data, error } = await supabase.rpc('get_ad_reward_status');
@@ -91,7 +94,7 @@ export default function App() {
     }
   };
 
-  // FETCH USER WALLET AND UNLOCKED EPISODES
+  // FETCH WALLET AND UNLOCKED EPISODES
   const fetchUserWallet = async (userId: string) => {
     try {
       const [walletRes, unlockedRes] = await Promise.all([
@@ -119,6 +122,7 @@ export default function App() {
   const applyAuthUser = async (user: any) => {
     if (!user) {
       setIsLoggedIn(false);
+      setCurrentUserId('');
       setUserEmail('');
       setIsAdmin(false);
       setCoins(30);
@@ -129,6 +133,7 @@ export default function App() {
     }
 
     setIsLoggedIn(true);
+    setCurrentUserId(user.id);
     setUserEmail((user.email || '').toLowerCase());
     setIsAdmin(user.app_metadata?.role === 'admin');
 
@@ -138,64 +143,67 @@ export default function App() {
     ]);
   };
 
-  // SUPABASE AD REWARD FUNCTION
-  const handleAdReward = async (amount: number): Promise<boolean> => {
-    if (!isLoggedIn) {
-      showMessage('Login Required', 'Please login to earn coins.');
-      return false;
-    }
+  // WAIT FOR SERVER-SIDE VERIFIED REWARD
+  const waitForSsvReward = async (
+    previousCount: number,
+    previousCoins: number,
+    userId: string
+  ): Promise<boolean> => {
+    for (let attempt = 0; attempt < 30; attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 2000));
 
-    if (amount !== 6) {
-      showMessage('Error', 'Invalid reward amount.');
-      return false;
-    }
+      const [statusResult, walletResult] = await Promise.all([
+        supabase.rpc('get_ad_reward_status'),
+        supabase.from('app_users')
+          .select('coins')
+          .eq('id', userId)
+          .maybeSingle(),
+      ]);
 
-    try {
-      const { data, error } = await supabase.rpc('add_ad_reward');
-
-      if (error) throw error;
-
-      const result = Array.isArray(data) ? data[0] : data;
-
-      if (!result?.success || result.balance === undefined) {
-        throw new Error('Reward could not be confirmed.');
+      if (statusResult.error) {
+        console.error('SSV status check error:', statusResult.error);
+        continue;
       }
 
-      setCoins(Number(result.balance));
-      return true;
-
-    } catch (err: any) {
-      console.error('Ad reward error:', err);
-
-      await fetchAdRewardStatus();
-
-      const errorText = String(err.message || '');
-
-      if (errorText.includes('Daily ad limit reached')) {
-        showMessage(
-          'Daily Limit Reached',
-          'Aap aaj ki 5 ads ki limit poori kar chuke hain. Kal phir try karein.'
-        );
-      } else {
-        showMessage('Reward Failed', errorText || 'Coins could not be added.');
+      if (walletResult.error) {
+        console.error('SSV wallet check error:', walletResult.error);
+        continue;
       }
 
-      return false;
+      const newCount = Number(statusResult.data) || 0;
+      const newCoins = Number(walletResult.data?.coins);
+
+      setAdsWatched(Math.max(0, Math.min(5, newCount)));
+
+      if (
+        newCount > previousCount &&
+        Number.isFinite(newCoins) &&
+        newCoins >= previousCoins + 6
+      ) {
+        setCoins(newCoins);
+        return true;
+      }
     }
+
+    return false;
   };
 
-  // WATCH REWARDED AD
+  // WATCH REWARDED AD WITH SSV
   const handleWatchAdClick = async () => {
     if (isClaimingReward || claimLockRef.current) return;
+
+    if (!isLoggedIn || !currentUserId) {
+      showMessage('Login Required', 'Please login to earn coins.');
+      return;
+    }
 
     try {
       setIsClaimingReward(true);
       claimLockRef.current = true;
 
-      // Always check the actual database count before showing an ad.
-      const currentWatched = await fetchAdRewardStatus();
+      const previousCount = await fetchAdRewardStatus();
 
-      if (currentWatched === null) {
+      if (previousCount === null) {
         showMessage(
           'Connection Error',
           'Daily ad limit check nahi ho paya. Internet check karke dobara try karein.'
@@ -203,7 +211,7 @@ export default function App() {
         return;
       }
 
-      if (currentWatched >= 5) {
+      if (previousCount >= 5) {
         showMessage(
           'Limit Reached',
           'Aap aaj ki daily limit (5 ads) poori kar chuke hain!'
@@ -211,55 +219,77 @@ export default function App() {
         return;
       }
 
+      const previousCoins = coins;
+      const userId = currentUserId;
+
       setAdMessage('Loading rewarded ad...');
 
       const { AdMobService } = await import('./services/adMobService');
 
       await AdMobService.initialize();
 
-      await AdMobService.showRewardedAd(async () => {
-        const success = await handleAdReward(6);
+      await AdMobService.showRewardedAd(
+        userId,
+        async () => {
+          setAdMessage('⏳ Ad watched! Waiting for server verification...');
 
-        if (!success) {
-          setAdMessage('❌ Coins could not be added. Please try again.');
-          return;
-        }
-
-        // Get the updated count from the database.
-        const updatedWatched = await fetchAdRewardStatus();
-
-        if (updatedWatched === null) {
-          setAdMessage('✅ Coins added! Daily count will refresh when you reopen the app.');
-          showMessage('Reward Claimed!', '+6 coins added successfully!', true);
-          return;
-        }
-
-        if (updatedWatched < 5) {
-          setAdMessage(
-            `🎉 Reward claimed! (+6 coins added). ${5 - updatedWatched} left today.`
+          const verified = await waitForSsvReward(
+            previousCount,
+            previousCoins,
+            userId
           );
 
-          showMessage(
-            'Reward Claimed!',
-            `+6 coins added! (${updatedWatched}/5 ads watched today)`,
-            true
-          );
-        } else {
-          setAdMessage('🔥 Daily quota completed! You earned 30 coins today.');
+          if (!verified) {
+            throw new Error('SSV verification is still pending. Please check your wallet shortly.');
+          }
 
-          showMessage(
-            'Limit Reached',
-            'Daily quota completed! You earned 30 coins today.',
-            true
-          );
+          const updatedCount = await fetchAdRewardStatus();
+
+          if (updatedCount !== null && updatedCount >= 5) {
+            setAdMessage('🔥 Daily quota completed! You earned 30 coins today.');
+
+            showMessage(
+              'Limit Reached',
+              'Daily quota completed! You earned 30 coins today.',
+              true
+            );
+          } else {
+            setAdMessage(
+              `🎉 Verified reward received! ${updatedCount ?? previousCount + 1}/5 ads watched today.`
+            );
+
+            showMessage(
+              'Reward Verified!',
+              '+6 coins added successfully!',
+              true
+            );
+          }
         }
-      });
+      );
 
     } catch (error: any) {
-      console.error('Reward claim failed:', error);
-      setAdMessage('⚠️ Failed to claim reward.');
-      showMessage('Error', 'Failed to load ad. Please try again.');
+      console.error('SSV reward error:', error);
+
+      const errorText = String(error?.message || '');
+
+      if (errorText.includes('SSV verification is still pending')) {
+        setAdMessage('⏳ Verification pending. Please check your wallet shortly.');
+
+        showMessage(
+          'Verification Pending',
+          'Ad watched, but Google server confirmation has not arrived yet. Coins will appear after successful verification.'
+        );
+      } else {
+        setAdMessage('⚠️ Reward could not be verified.');
+
+        showMessage(
+          'Reward Not Confirmed',
+          'Server verification did not complete. Please try again later.'
+        );
+      }
+
       await fetchAdRewardStatus();
+      await fetchUserWallet(currentUserId);
 
     } finally {
       setIsClaimingReward(false);
@@ -288,7 +318,7 @@ export default function App() {
     };
   }, []);
 
-  // SHOW PROMOTIONS ONCE AFTER SPLASH AND AUTH INITIALIZATION
+  // SHOW PROMOTIONS ONCE AFTER SPLASH
   useEffect(() => {
     if (
       !showSplash &&
@@ -467,7 +497,7 @@ export default function App() {
     );
   }
 
-  // GUEST LOGIN SCREEN WITH PROMOTION MODAL
+  // GUEST LOGIN SCREEN
   if (!isLoggedIn) {
     return (
       <>
@@ -620,5 +650,4 @@ export default function App() {
 
     </div>
   );
-    }
-    
+                                                 }
