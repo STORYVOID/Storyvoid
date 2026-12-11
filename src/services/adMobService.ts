@@ -1,4 +1,3 @@
-File: "src/services/adMobService.ts"
 
 import { AdMob, RewardAdPluginEvents } from '@capacitor-community/admob';
 import type { PluginListenerHandle } from '@capacitor/core';
@@ -40,12 +39,15 @@ export class AdMobService {
 
       const finish = async (error?: Error) => {
         if (settled) return;
-        settled = true;
 
+        settled = true;
         await cleanup();
 
-        if (error) reject(error);
-        else resolve();
+        if (error) {
+          reject(error);
+        } else {
+          resolve();
+        }
       };
 
       try {
@@ -98,8 +100,10 @@ export class AdMobService {
         await AdMob.prepareRewardVideoAd({
           adId: ADMOB_CONFIG.rewardedAdUnitId,
           isTesting: ADMOB_CONFIG.mode === 'TEST',
+
           ssv: {
             userId: userId,
+            customData: userId,
           },
         });
 
@@ -115,4 +119,4 @@ export class AdMobService {
       }
     });
   }
-                        }
+}
