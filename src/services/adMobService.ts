@@ -1,3 +1,4 @@
+File: "src/services/adMobService.ts"
 
 import { AdMob, RewardAdPluginEvents } from '@capacitor-community/admob';
 import type { PluginListenerHandle } from '@capacitor/core';
@@ -17,8 +18,13 @@ export class AdMobService {
   }
 
   static async showRewardedAd(
+    userId: string,
     onRewardEarned: () => void | Promise<void>
   ): Promise<void> {
+    if (!userId) {
+      throw new Error('User ID is required for AdMob SSV');
+    }
+
     await this.initialize();
 
     const listeners: PluginListenerHandle[] = [];
@@ -35,6 +41,7 @@ export class AdMobService {
       const finish = async (error?: Error) => {
         if (settled) return;
         settled = true;
+
         await cleanup();
 
         if (error) reject(error);
@@ -69,7 +76,9 @@ export class AdMobService {
             RewardAdPluginEvents.Dismissed,
             async () => {
               if (!rewarded) {
-                await finish(new Error('Ad closed without reward'));
+                await finish(
+                  new Error('Ad closed without reward')
+                );
               }
             }
           )
@@ -79,7 +88,9 @@ export class AdMobService {
           await AdMob.addListener(
             RewardAdPluginEvents.FailedToShow,
             async () => {
-              await finish(new Error('Rewarded ad failed to show'));
+              await finish(
+                new Error('Rewarded ad failed to show')
+              );
             }
           )
         );
@@ -87,6 +98,9 @@ export class AdMobService {
         await AdMob.prepareRewardVideoAd({
           adId: ADMOB_CONFIG.rewardedAdUnitId,
           isTesting: ADMOB_CONFIG.mode === 'TEST',
+          ssv: {
+            userId: userId,
+          },
         });
 
         if (!settled) {
@@ -101,4 +115,4 @@ export class AdMobService {
       }
     });
   }
-            }
+                        }
