@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+
+import React, { useEffect, useRef, useState } from 'react';
 import { supabase } from '../supabaseClient';
 
 interface VideoSeries {
@@ -40,32 +41,51 @@ export const VideoTab: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [loadingEpisodes, setLoadingEpisodes] = useState(false);
   const [error, setError] = useState('');
+  const [isVideoEnabled, setIsVideoEnabled] = useState<boolean | null>(null);
 
   const [videoUrl, setVideoUrl] = useState('');
   const [savedTime, setSavedTime] = useState(0);
 
+  const lastSaveRef = useRef<Record<string, number>>({});
+
   const historyKey = 'storyvoid_video_history';
 
   useEffect(() => {
-    loadVideoSeries();
+    loadVideoSystem();
     loadHistory();
   }, []);
 
-  const loadVideoSeries = async () => {
+  const loadVideoSystem = async () => {
     setLoading(true);
     setError('');
 
     try {
-      const { data, error } = await supabase
+      const { data: settings, error: settingsError } = await supabase
+        .from('video_settings')
+        .select('is_enabled')
+        .eq('id', 1)
+        .single();
+
+      if (settingsError) throw settingsError;
+
+      setIsVideoEnabled(settings.is_enabled);
+
+      if (!settings.is_enabled) {
+        setSeriesList([]);
+        return;
+      }
+
+      const { data, error: seriesError } = await supabase
         .from('video_series')
         .select('*')
         .eq('is_published', true)
         .order('created_at', { ascending: false });
 
-      if (error) throw error;
+      if (seriesError) throw seriesError;
+
       setSeriesList(data || []);
     } catch (err) {
-      console.error('Video series error:', err);
+      console.error('Video loading error:', err);
       setError('Videos load nahi ho paaye. Dobara try karein.');
     } finally {
       setLoading(false);
@@ -75,6 +95,7 @@ export const VideoTab: React.FC = () => {
   const loadHistory = () => {
     try {
       const saved = localStorage.getItem(historyKey);
+
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) setHistory(parsed);
@@ -87,30 +108,41 @@ export const VideoTab: React.FC = () => {
   const saveHistory = (
     episode: VideoEpisode,
     series: VideoSeries,
-    currentTime: number
+    currentTime: number,
+    force = false
   ) => {
-    try {
-      const item: WatchHistory = {
-        episode,
-        series,
-        currentTime,
-        updatedAt: Date.now(),
-      };
+    if (!Number.isFinite(currentTime) || currentTime <= 0) return;
 
-      setHistory(previous => {
-        const updated = [
-          item,
-          ...previous.filter(
-            entry => entry.episode.id !== episode.id
-          ),
-        ].slice(0, 30);
+    const now = Date.now();
+    const lastSaved = lastSaveRef.current[episode.id] || 0;
 
+    if (!force && now - lastSaved < 10000) return;
+
+    lastSaveRef.current[episode.id] = now;
+
+    const item: WatchHistory = {
+      episode,
+      series,
+      currentTime,
+      updatedAt: now,
+    };
+
+    setHistory(previous => {
+      const updated = [
+        item,
+        ...previous.filter(
+          entry => entry.episode.id !== episode.id
+        ),
+      ].slice(0, 30);
+
+      try {
         localStorage.setItem(historyKey, JSON.stringify(updated));
-        return updated;
-      });
-    } catch (err) {
-      console.error('Could not save video history:', err);
-    }
+      } catch (err) {
+        console.error('Could not save video history:', err);
+      }
+
+      return updated;
+    });
   };
 
   const getVideoUrl = (episode: VideoEpisode) => {
@@ -251,6 +283,28 @@ export const VideoTab: React.FC = () => {
     item => item.id === currentEpisode?.id
   );
 
+  if (loading) {
+    return (
+      <div className="text-center py-12 text-xs text-gray-400">
+        Loading video stories...
+      </div>
+    );
+  }
+
+  if (isVideoEnabled === false) {
+    return (
+      <div className="min-h-[55vh] flex flex-col items-center justify-center text-center px-5">
+        <div className="text-5xl mb-4">🎬</div>
+        <h2 className="text-lg font-black text-white">
+          Video Stories Temporarily Unavailable
+        </h2>
+        <p className="text-xs text-gray-400 mt-2 max-w-xs">
+          Video section abhi maintenance mein hai. Please baad mein try karein.
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4 pb-20">
 
@@ -283,17 +337,34 @@ export const VideoTab: React.FC = () => {
               onTimeUpdate={event => {
                 if (!selectedSeries) return;
 
-                const video = event.currentTarget;
+                saveHistory(
+                  currentEpisode,
+                  selectedSeries,
+                  event.currentTarget.currentTime
+                );
+              }}
+              onPause={event => {
+                if (!selectedSeries) return;
 
-                if (video.currentTime > 0) {
+                saveHistory(
+                  currentEpisode,
+                  selectedSeries,
+                  event.currentTarget.currentTime,
+                  true
+                );
+              }}
+              onEnded={event => {
+                if (selectedSeries) {
                   saveHistory(
                     currentEpisode,
                     selectedSeries,
-                    video.currentTime
+                    event.currentTarget.duration || 0,
+                    true
                   );
                 }
+
+                playNext();
               }}
-              onEnded={playNext}
             />
           </div>
 
@@ -379,7 +450,7 @@ export const VideoTab: React.FC = () => {
         </div>
       )}
 
-      {/* SELECTED SERIES DETAILS */}
+      {/* SELECTED SERIES */}
       {!currentEpisode && selectedSeries && (
         <div className="space-y-4">
           <button
@@ -476,7 +547,7 @@ export const VideoTab: React.FC = () => {
             </h2>
 
             <button
-              onClick={loadVideoSeries}
+              onClick={loadVideoSystem}
               className="text-[10px] font-bold text-orange-400 underline"
             >
               Refresh
@@ -534,11 +605,7 @@ export const VideoTab: React.FC = () => {
           )}
 
           {/* SERIES LIST */}
-          {loading ? (
-            <p className="text-center text-xs text-gray-400 py-10">
-              Loading video stories...
-            </p>
-          ) : seriesList.length === 0 ? (
+          {seriesList.length === 0 ? (
             <div className="text-center py-12 space-y-2">
               <p className="text-3xl">🎬</p>
               <p className="text-xs text-gray-400">
@@ -594,3 +661,4 @@ export const VideoTab: React.FC = () => {
     </div>
   );
 };
+                        
