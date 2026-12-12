@@ -6,6 +6,7 @@ import { NewStoryTab } from './components/admin/NewStoryTab';
 import { AdminUsersTab } from './components/AdminUsersTab';
 import { AdminManageTab } from './components/AdminManageTab';
 import { AdminLaunchAdsTab } from './components/AdminLaunchAdsTab';
+import { VideoManagementTab } from './components/admin/VideoManagementTab';
 
 interface AdminPanelProps {
   stories: any[];
@@ -16,6 +17,7 @@ interface AdminPanelProps {
 type AdminTab =
   | 'episode'
   | 'story'
+  | 'video'
   | 'banner'
   | 'promo'
   | 'launch'
@@ -118,7 +120,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         ? 'bg-orange-500 text-white shadow-md'
         : 'bg-[#16131c] text-gray-400 border border-gray-800'
     }`;
-
+  
   return (
     <div className="space-y-4 max-w-xl mx-auto px-3 pb-12">
 
@@ -129,7 +131,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         </h2>
 
         <p className="text-[10px] text-gray-400 mt-0.5">
-          Manage your audio series, featured banners & users
+          Manage your audio series, video series, featured banners & users
         </p>
       </div>
 
@@ -148,6 +150,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           className={tabClass('story')}
         >
           + New Story
+        </button>
+
+        <button
+          onClick={() => setActiveAdminTab('video')}
+          className={tabClass('video')}
+        >
+          🎬 Video
         </button>
 
         <button
@@ -202,6 +211,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           fetchStories={fetchStories}
           setSuccessMessage={setSuccessMessage}
         />
+      )}
+
+      {/* VIDEO MANAGEMENT */}
+      {activeAdminTab === 'video' && (
+        <VideoManagementTab />
       )}
 
       {/* FEATURED BANNER */}
@@ -272,20 +286,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           </button>
         </form>
       )}
-
-      {/* PROMOTIONAL BANNER */}
+        
+      {/* PROMO ADS */}
       {activeAdminTab === 'promo' && (
         <form
           onSubmit={handleSavePromoBanner}
           className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 space-y-3 shadow-lg"
         >
-
           <div className="flex justify-between items-center">
-            <h3 className="text-xs font-bold text-orange-400 uppercase tracking-wide">
-              📢 Promotional / Social Ad Banner
+            <h3 className="text-xs font-bold text-orange-400 uppercase">
+              📢 Promotional Banner
             </h3>
 
-            <label className="flex items-center cursor-pointer gap-2">
+            <label className="flex items-center gap-2 cursor-pointer">
               <span className="text-[10px] text-gray-300 font-bold">
                 {isPromoEnabled ? '🟢 ON' : '🔴 OFF'}
               </span>
@@ -294,63 +307,45 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 type="checkbox"
                 checked={isPromoEnabled}
                 onChange={(e) => setIsPromoEnabled(e.target.checked)}
-                className="w-4 h-4 accent-orange-500 cursor-pointer"
+                className="w-4 h-4 accent-orange-500"
               />
             </label>
           </div>
 
-          <div>
-            <label className="text-[10px] text-gray-400">
-              Banner / Ad Title
-            </label>
+          <input
+            type="text"
+            placeholder="Promotion title"
+            value={promoTitle}
+            onChange={(e) => setPromoTitle(e.target.value)}
+            className="w-full bg-[#121017] border border-gray-800 rounded-xl p-2.5 text-xs text-white outline-none"
+          />
 
-            <input
-              type="text"
-              placeholder="e.g. Follow us on Instagram"
-              value={promoTitle}
-              onChange={(e) => setPromoTitle(e.target.value)}
-              className="w-full bg-[#121017] border border-gray-800 rounded-xl p-2.5 text-xs text-white outline-none mt-1"
-            />
-          </div>
+          <input
+            type="text"
+            placeholder="Poster / image URL"
+            value={promoMediaUrl}
+            onChange={(e) => setPromoMediaUrl(e.target.value)}
+            className="w-full bg-[#121017] border border-gray-800 rounded-xl p-2.5 text-xs text-white outline-none"
+          />
 
-          <div>
-            <label className="text-[10px] text-gray-400">
-              Banner Image / Video Link URL
-            </label>
-
-            <input
-              type="text"
-              placeholder="https://... (Image or Video Link)"
-              value={promoMediaUrl}
-              onChange={(e) => setPromoMediaUrl(e.target.value)}
-              className="w-full bg-[#121017] border border-gray-800 rounded-xl p-2.5 text-xs text-white outline-none mt-1"
-            />
-          </div>
-
-          <div>
-            <label className="text-[10px] text-gray-400">
-              External Redirect Link (Instagram / YouTube)
-            </label>
-
-            <input
-              type="text"
-              placeholder="https://instagram.com/..."
-              value={promoLink}
-              onChange={(e) => setPromoLink(e.target.value)}
-              className="w-full bg-[#121017] border border-gray-800 rounded-xl p-2.5 text-xs text-white outline-none mt-1"
-            />
-          </div>
+          <input
+            type="text"
+            placeholder="Destination link (optional)"
+            value={promoLink}
+            onChange={(e) => setPromoLink(e.target.value)}
+            className="w-full bg-[#121017] border border-gray-800 rounded-xl p-2.5 text-xs text-white outline-none"
+          />
 
           <button
             type="submit"
-            className="w-full bg-orange-500 hover:bg-orange-600 text-white font-bold py-2.5 rounded-xl text-xs shadow-lg cursor-pointer transition-all"
+            className="w-full bg-orange-500 hover:bg-orange-600 text-white font-bold py-2.5 rounded-xl text-xs"
           >
-            🚀 Save Promotional Banner
+            Save Promotional Banner
           </button>
         </form>
       )}
 
-      {/* NEW LAUNCH AD MANAGEMENT */}
+      {/* LAUNCH ADS */}
       {activeAdminTab === 'launch' && (
         <AdminLaunchAdsTab />
       )}
@@ -372,4 +367,5 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     </div>
   );
 };
-          
+
+export default AdminPanel;
