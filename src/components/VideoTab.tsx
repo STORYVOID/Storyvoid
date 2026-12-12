@@ -63,9 +63,8 @@ export const VideoTab: React.FC = () => {
         .order('created_at', { ascending: false });
 
       if (error) throw error;
-
       setSeriesList(data || []);
-    } catch (err: any) {
+    } catch (err) {
       console.error('Video series error:', err);
       setError('Videos load nahi ho paaye. Dobara try karein.');
     } finally {
@@ -128,11 +127,7 @@ export const VideoTab: React.FC = () => {
     return '';
   };
 
-  const openSeries = async (series: VideoSeries) => {
-    setSelectedSeries(series);
-    setCurrentEpisode(null);
-    setVideoUrl('');
-    setEpisodes([]);
+  const fetchEpisodes = async (series: VideoSeries) => {
     setLoadingEpisodes(true);
     setError('');
 
@@ -146,13 +141,27 @@ export const VideoTab: React.FC = () => {
 
       if (error) throw error;
 
-      setEpisodes(data || []);
-    } catch (err: any) {
+      const list = data || [];
+      setEpisodes(list);
+      return list;
+    } catch (err) {
       console.error('Video episodes error:', err);
       setError('Episodes load nahi ho paaye.');
+      setEpisodes([]);
+      return [];
     } finally {
       setLoadingEpisodes(false);
     }
+  };
+
+  const openSeries = async (series: VideoSeries) => {
+    setSelectedSeries(series);
+    setCurrentEpisode(null);
+    setVideoUrl('');
+    setEpisodes([]);
+    setSavedTime(0);
+
+    await fetchEpisodes(series);
   };
 
   const playEpisode = (
@@ -197,18 +206,36 @@ export const VideoTab: React.FC = () => {
   };
 
   const resumeHistory = async (item: WatchHistory) => {
-    await openSeries(item.series);
+    setSelectedSeries(item.series);
+    setCurrentEpisode(null);
+    setVideoUrl('');
 
-    const url = getVideoUrl(item.episode);
+    const list = await fetchEpisodes(item.series);
 
-    if (!url) {
-      setError('Saved video ka URL available nahi hai.');
+    const matchingEpisode = list.find(
+      episode => episode.id === item.episode.id
+    );
+
+    if (!matchingEpisode) {
+      setError('Ye saved episode ab available nahi hai.');
       return;
     }
 
-    setCurrentEpisode(item.episode);
-    setVideoUrl(url);
-    setSavedTime(item.currentTime || 0);
+    playEpisode(matchingEpisode, item.currentTime || 0);
+  };
+
+  const backToSeries = () => {
+    setCurrentEpisode(null);
+    setVideoUrl('');
+    setSavedTime(0);
+  };
+
+  const backToAllVideos = () => {
+    setSelectedSeries(null);
+    setCurrentEpisode(null);
+    setVideoUrl('');
+    setEpisodes([]);
+    setError('');
   };
 
   const formatTime = (seconds: number) => {
@@ -231,13 +258,10 @@ export const VideoTab: React.FC = () => {
       {currentEpisode && videoUrl && (
         <div className="space-y-3">
           <button
-            onClick={() => {
-              setCurrentEpisode(null);
-              setVideoUrl('');
-            }}
+            onClick={backToSeries}
             className="text-xs font-bold text-orange-400"
           >
-            ← Back to Videos
+            ← Back to Episodes
           </button>
 
           <div className="overflow-hidden rounded-2xl bg-black border border-[#302b39]">
@@ -269,9 +293,7 @@ export const VideoTab: React.FC = () => {
                   );
                 }
               }}
-              onEnded={() => {
-                playNext();
-              }}
+              onEnded={playNext}
             />
           </div>
 
@@ -357,8 +379,96 @@ export const VideoTab: React.FC = () => {
         </div>
       )}
 
-      {/* SERIES AND VIDEO HOME */}
-      {!currentEpisode && (
+      {/* SELECTED SERIES DETAILS */}
+      {!currentEpisode && selectedSeries && (
+        <div className="space-y-4">
+          <button
+            onClick={backToAllVideos}
+            className="text-xs font-bold text-orange-400"
+          >
+            ← All Video Stories
+          </button>
+
+          {selectedSeries.poster_url && (
+            <img
+              src={selectedSeries.poster_url}
+              alt={selectedSeries.title}
+              className="w-full max-h-64 rounded-2xl object-cover border border-[#302b39]"
+            />
+          )}
+
+          <div>
+            <span className="inline-block rounded-md bg-[#542b20] text-[#ffbb83] px-2 py-1 text-[9px] font-bold">
+              {selectedSeries.genre || 'Video'}
+            </span>
+
+            <h2 className="text-lg font-black text-white mt-2">
+              {selectedSeries.title}
+            </h2>
+
+            {selectedSeries.description && (
+              <p className="text-xs text-gray-400 mt-2">
+                {selectedSeries.description}
+              </p>
+            )}
+          </div>
+
+          <div className="space-y-2">
+            <h3 className="text-xs font-black text-gray-300">
+              EPISODES ({episodes.length})
+            </h3>
+
+            {loadingEpisodes ? (
+              <p className="text-center text-xs text-gray-400 py-6">
+                Loading episodes...
+              </p>
+            ) : episodes.length === 0 ? (
+              <p className="text-center text-xs text-gray-400 py-8">
+                Is series ke episodes abhi available nahi hain.
+              </p>
+            ) : (
+              episodes.map(episode => (
+                <button
+                  key={episode.id}
+                  onClick={() => playEpisode(episode)}
+                  className="w-full flex items-center gap-3 rounded-xl border border-[#302b39] bg-[#17141d] p-2.5 text-left"
+                >
+                  {episode.thumbnail_url ? (
+                    <img
+                      src={episode.thumbnail_url}
+                      alt={episode.title}
+                      className="w-20 h-14 rounded-lg object-cover"
+                    />
+                  ) : (
+                    <div className="w-20 h-14 rounded-lg bg-[#292330] flex items-center justify-center">
+                      🎬
+                    </div>
+                  )}
+
+                  <div className="flex-1 min-w-0">
+                    <p className="text-[10px] text-orange-400">
+                      EPISODE {episode.episode_number}
+                    </p>
+                    <p className="text-xs font-bold text-white truncate">
+                      {episode.title}
+                    </p>
+                    {episode.description && (
+                      <p className="text-[10px] text-gray-400 truncate mt-1">
+                        {episode.description}
+                      </p>
+                    )}
+                  </div>
+
+                  <span className="text-orange-400 text-lg">▶</span>
+                </button>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* VIDEO HOME */}
+      {!currentEpisode && !selectedSeries && (
         <>
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-black text-white uppercase tracking-wider">
@@ -473,13 +583,13 @@ export const VideoTab: React.FC = () => {
               ))}
             </div>
           )}
-
-          {loadingEpisodes && (
-            <p className="text-center text-xs text-gray-400">
-              Loading episodes...
-            </p>
-          )}
         </>
+      )}
+
+      {error && (currentEpisode || selectedSeries) && (
+        <p className="rounded-xl bg-red-950/40 border border-red-900 p-3 text-xs text-red-300">
+          {error}
+        </p>
       )}
     </div>
   );
