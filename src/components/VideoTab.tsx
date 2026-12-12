@@ -1,0 +1,486 @@
+import React, { useEffect, useState } from 'react';
+import { supabase } from '../supabaseClient';
+
+interface VideoSeries {
+  id: string;
+  title: string;
+  genre: string | null;
+  description: string | null;
+  poster_url: string | null;
+}
+
+interface VideoEpisode {
+  id: string;
+  series_id: string;
+  episode_number: number;
+  title: string;
+  description: string | null;
+  video_url: string | null;
+  storage_path: string | null;
+  thumbnail_url: string | null;
+  duration_seconds: number | null;
+}
+
+interface WatchHistory {
+  episode: VideoEpisode;
+  series: VideoSeries;
+  currentTime: number;
+  updatedAt: number;
+}
+
+export const VideoTab: React.FC = () => {
+  const [seriesList, setSeriesList] = useState<VideoSeries[]>([]);
+  const [episodes, setEpisodes] = useState<VideoEpisode[]>([]);
+  const [selectedSeries, setSelectedSeries] =
+    useState<VideoSeries | null>(null);
+  const [currentEpisode, setCurrentEpisode] =
+    useState<VideoEpisode | null>(null);
+
+  const [history, setHistory] = useState<WatchHistory[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadingEpisodes, setLoadingEpisodes] = useState(false);
+  const [error, setError] = useState('');
+
+  const [videoUrl, setVideoUrl] = useState('');
+  const [savedTime, setSavedTime] = useState(0);
+
+  const historyKey = 'storyvoid_video_history';
+
+  useEffect(() => {
+    loadVideoSeries();
+    loadHistory();
+  }, []);
+
+  const loadVideoSeries = async () => {
+    setLoading(true);
+    setError('');
+
+    try {
+      const { data, error } = await supabase
+        .from('video_series')
+        .select('*')
+        .eq('is_published', true)
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+
+      setSeriesList(data || []);
+    } catch (err: any) {
+      console.error('Video series error:', err);
+      setError('Videos load nahi ho paaye. Dobara try karein.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loadHistory = () => {
+    try {
+      const saved = localStorage.getItem(historyKey);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) setHistory(parsed);
+      }
+    } catch (err) {
+      console.error('Video history error:', err);
+    }
+  };
+
+  const saveHistory = (
+    episode: VideoEpisode,
+    series: VideoSeries,
+    currentTime: number
+  ) => {
+    try {
+      const item: WatchHistory = {
+        episode,
+        series,
+        currentTime,
+        updatedAt: Date.now(),
+      };
+
+      setHistory(previous => {
+        const updated = [
+          item,
+          ...previous.filter(
+            entry => entry.episode.id !== episode.id
+          ),
+        ].slice(0, 30);
+
+        localStorage.setItem(historyKey, JSON.stringify(updated));
+        return updated;
+      });
+    } catch (err) {
+      console.error('Could not save video history:', err);
+    }
+  };
+
+  const getVideoUrl = (episode: VideoEpisode) => {
+    if (episode.video_url) return episode.video_url;
+
+    if (episode.storage_path) {
+      const { data } = supabase.storage
+        .from('storyvoid-videos')
+        .getPublicUrl(episode.storage_path);
+
+      return data.publicUrl;
+    }
+
+    return '';
+  };
+
+  const openSeries = async (series: VideoSeries) => {
+    setSelectedSeries(series);
+    setCurrentEpisode(null);
+    setVideoUrl('');
+    setEpisodes([]);
+    setLoadingEpisodes(true);
+    setError('');
+
+    try {
+      const { data, error } = await supabase
+        .from('video_episodes')
+        .select('*')
+        .eq('series_id', series.id)
+        .eq('is_published', true)
+        .order('episode_number', { ascending: true });
+
+      if (error) throw error;
+
+      setEpisodes(data || []);
+    } catch (err: any) {
+      console.error('Video episodes error:', err);
+      setError('Episodes load nahi ho paaye.');
+    } finally {
+      setLoadingEpisodes(false);
+    }
+  };
+
+  const playEpisode = (
+    episode: VideoEpisode,
+    resumeTime = 0
+  ) => {
+    const url = getVideoUrl(episode);
+
+    if (!url) {
+      setError('Is episode ka video URL available nahi hai.');
+      return;
+    }
+
+    setError('');
+    setCurrentEpisode(episode);
+    setVideoUrl(url);
+    setSavedTime(resumeTime);
+  };
+
+  const playNext = () => {
+    if (!currentEpisode) return;
+
+    const index = episodes.findIndex(
+      item => item.id === currentEpisode.id
+    );
+
+    if (index >= 0 && index < episodes.length - 1) {
+      playEpisode(episodes[index + 1]);
+    }
+  };
+
+  const playPrevious = () => {
+    if (!currentEpisode) return;
+
+    const index = episodes.findIndex(
+      item => item.id === currentEpisode.id
+    );
+
+    if (index > 0) {
+      playEpisode(episodes[index - 1]);
+    }
+  };
+
+  const resumeHistory = async (item: WatchHistory) => {
+    await openSeries(item.series);
+
+    const url = getVideoUrl(item.episode);
+
+    if (!url) {
+      setError('Saved video ka URL available nahi hai.');
+      return;
+    }
+
+    setCurrentEpisode(item.episode);
+    setVideoUrl(url);
+    setSavedTime(item.currentTime || 0);
+  };
+
+  const formatTime = (seconds: number) => {
+    if (!Number.isFinite(seconds)) return '00:00';
+
+    const mins = Math.floor(seconds / 60);
+    const secs = Math.floor(seconds % 60);
+
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  };
+
+  const currentIndex = episodes.findIndex(
+    item => item.id === currentEpisode?.id
+  );
+
+  return (
+    <div className="space-y-4 pb-20">
+
+      {/* VIDEO PLAYER */}
+      {currentEpisode && videoUrl && (
+        <div className="space-y-3">
+          <button
+            onClick={() => {
+              setCurrentEpisode(null);
+              setVideoUrl('');
+            }}
+            className="text-xs font-bold text-orange-400"
+          >
+            ← Back to Videos
+          </button>
+
+          <div className="overflow-hidden rounded-2xl bg-black border border-[#302b39]">
+            <video
+              key={currentEpisode.id}
+              src={videoUrl}
+              controls
+              autoPlay
+              playsInline
+              className="w-full aspect-video bg-black"
+              onLoadedMetadata={event => {
+                const video = event.currentTarget;
+
+                if (savedTime > 0) {
+                  video.currentTime = savedTime;
+                  setSavedTime(0);
+                }
+              }}
+              onTimeUpdate={event => {
+                if (!selectedSeries) return;
+
+                const video = event.currentTarget;
+
+                if (video.currentTime > 0) {
+                  saveHistory(
+                    currentEpisode,
+                    selectedSeries,
+                    video.currentTime
+                  );
+                }
+              }}
+              onEnded={() => {
+                playNext();
+              }}
+            />
+          </div>
+
+          <div>
+            <p className="text-[10px] text-orange-400 font-bold">
+              {selectedSeries?.title}
+            </p>
+
+            <h2 className="text-sm font-black text-white mt-1">
+              Episode {currentEpisode.episode_number}: {currentEpisode.title}
+            </h2>
+
+            {currentEpisode.description && (
+              <p className="text-xs text-gray-400 mt-2">
+                {currentEpisode.description}
+              </p>
+            )}
+          </div>
+
+          <div className="flex items-center justify-between gap-3">
+            <button
+              onClick={playPrevious}
+              disabled={currentIndex <= 0}
+              className="flex-1 rounded-xl bg-[#211c29] border border-[#302b39] py-2.5 text-xs font-bold disabled:opacity-40"
+            >
+              ⏮ Previous
+            </button>
+
+            <button
+              onClick={playNext}
+              disabled={
+                currentIndex < 0 ||
+                currentIndex >= episodes.length - 1
+              }
+              className="flex-1 rounded-xl bg-[#ff741c] py-2.5 text-xs font-bold text-white disabled:opacity-40"
+            >
+              Next ⏭
+            </button>
+          </div>
+
+          <div className="space-y-2">
+            <h3 className="text-xs font-black text-gray-300">
+              ALL EPISODES ({episodes.length})
+            </h3>
+
+            {episodes.map(episode => (
+              <button
+                key={episode.id}
+                onClick={() => playEpisode(episode)}
+                className={`w-full flex items-center gap-3 rounded-xl border p-2.5 text-left ${
+                  currentEpisode.id === episode.id
+                    ? 'border-[#ff741c] bg-[#25180f]'
+                    : 'border-[#302b39] bg-[#17141d]'
+                }`}
+              >
+                {episode.thumbnail_url ? (
+                  <img
+                    src={episode.thumbnail_url}
+                    alt={episode.title}
+                    className="w-16 h-12 rounded-lg object-cover"
+                  />
+                ) : (
+                  <div className="w-16 h-12 rounded-lg bg-[#292330] flex items-center justify-center">
+                    🎬
+                  </div>
+                )}
+
+                <div className="flex-1 min-w-0">
+                  <p className="text-[10px] text-orange-400">
+                    EPISODE {episode.episode_number}
+                  </p>
+                  <p className="text-xs font-bold text-white truncate">
+                    {episode.title}
+                  </p>
+                </div>
+
+                <span className="text-orange-400 text-sm">
+                  {currentEpisode.id === episode.id ? '▶' : '▷'}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* SERIES AND VIDEO HOME */}
+      {!currentEpisode && (
+        <>
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-black text-white uppercase tracking-wider">
+              🎬 Video Stories
+            </h2>
+
+            <button
+              onClick={loadVideoSeries}
+              className="text-[10px] font-bold text-orange-400 underline"
+            >
+              Refresh
+            </button>
+          </div>
+
+          {error && (
+            <p className="rounded-xl bg-red-950/40 border border-red-900 p-3 text-xs text-red-300">
+              {error}
+            </p>
+          )}
+
+          {/* CONTINUE WATCHING */}
+          {history.length > 0 && (
+            <div className="space-y-2">
+              <h3 className="text-xs font-black text-gray-300">
+                CONTINUE WATCHING
+              </h3>
+
+              <div className="flex gap-3 overflow-x-auto pb-2">
+                {history.map(item => (
+                  <button
+                    key={item.episode.id}
+                    onClick={() => resumeHistory(item)}
+                    className="shrink-0 w-36 text-left"
+                  >
+                    {item.episode.thumbnail_url ||
+                    item.series.poster_url ? (
+                      <img
+                        src={
+                          item.episode.thumbnail_url ||
+                          item.series.poster_url ||
+                          ''
+                        }
+                        alt={item.episode.title}
+                        className="w-36 h-20 rounded-xl object-cover border border-[#302b39]"
+                      />
+                    ) : (
+                      <div className="w-36 h-20 rounded-xl bg-[#211c29] flex items-center justify-center">
+                        🎬
+                      </div>
+                    )}
+
+                    <p className="text-[10px] font-bold text-white mt-1 truncate">
+                      {item.series.title}
+                    </p>
+
+                    <p className="text-[9px] text-gray-400 truncate">
+                      Episode {item.episode.episode_number} · {formatTime(item.currentTime)}
+                    </p>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* SERIES LIST */}
+          {loading ? (
+            <p className="text-center text-xs text-gray-400 py-10">
+              Loading video stories...
+            </p>
+          ) : seriesList.length === 0 ? (
+            <div className="text-center py-12 space-y-2">
+              <p className="text-3xl">🎬</p>
+              <p className="text-xs text-gray-400">
+                Abhi koi video series available nahi hai.
+              </p>
+              <p className="text-[10px] text-gray-500">
+                New videos publish hone par yahan dikhengi.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-3">
+              {seriesList.map(series => (
+                <button
+                  key={series.id}
+                  onClick={() => openSeries(series)}
+                  className="min-w-0 rounded-xl border border-[#302b39] bg-[#17141d] p-2.5 text-left overflow-hidden hover:border-orange-500 transition-all"
+                >
+                  {series.poster_url ? (
+                    <img
+                      src={series.poster_url}
+                      alt={series.title}
+                      className="w-full h-36 rounded-lg object-cover"
+                    />
+                  ) : (
+                    <div className="w-full h-36 rounded-lg bg-[#25202c] flex items-center justify-center text-3xl">
+                      🎬
+                    </div>
+                  )}
+
+                  <span className="inline-block mt-2 rounded-md bg-[#542b20] text-[#ffbb83] px-2 py-0.5 text-[9px] font-bold">
+                    {series.genre || 'Video'}
+                  </span>
+
+                  <h3 className="text-xs font-bold text-white mt-1 truncate">
+                    {series.title}
+                  </h3>
+
+                  <p className="text-[10px] text-gray-400 mt-1 line-clamp-2">
+                    {series.description || 'Watch this video series.'}
+                  </p>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {loadingEpisodes && (
+            <p className="text-center text-xs text-gray-400">
+              Loading episodes...
+            </p>
+          )}
+        </>
+      )}
+    </div>
+  );
+};
