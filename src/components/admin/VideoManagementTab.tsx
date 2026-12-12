@@ -1,0 +1,832 @@
+
+import React, { useEffect, useRef, useState } from 'react';
+import { supabase } from '../../supabaseClient';
+
+interface VideoSeries {
+  id: string;
+  title: string;
+  genre: string | null;
+  description: string | null;
+  poster_url: string | null;
+  is_published: boolean;
+}
+
+interface VideoEpisode {
+  id: string;
+  series_id: string;
+  episode_number: number;
+  title: string;
+  description: string | null;
+  video_url: string | null;
+  storage_path: string | null;
+  thumbnail_url: string | null;
+  duration_seconds: number | null;
+  is_published: boolean;
+}
+
+const inputClass =
+  'w-full bg-[#0f0d13] border border-gray-800 rounded-xl p-3 text-xs text-white outline-none focus:border-orange-500';
+
+export const VideoManagementTab: React.FC = () => {
+  const [seriesList, setSeriesList] = useState<VideoSeries[]>([]);
+  const [episodes, setEpisodes] = useState<VideoEpisode[]>([]);
+  const [selectedSeries, setSelectedSeries] =
+    useState<VideoSeries | null>(null);
+
+  const [seriesId, setSeriesId] = useState('');
+  const [seriesTitle, setSeriesTitle] = useState('');
+  const [genre, setGenre] = useState('Action');
+  const [description, setDescription] = useState('');
+  const [posterUrl, setPosterUrl] = useState('');
+  const [editingSeriesId, setEditingSeriesId] = useState('');
+
+  const [episodeId, setEpisodeId] = useState('');
+  const [episodeNumber, setEpisodeNumber] = useState('1');
+  const [episodeTitle, setEpisodeTitle] = useState('');
+  const [episodeDescription, setEpisodeDescription] = useState('');
+  const [videoUrl, setVideoUrl] = useState('');
+  const [thumbnailUrl, setThumbnailUrl] = useState('');
+  const [duration, setDuration] = useState('0');
+  const [videoFile, setVideoFile] = useState<File | null>(null);
+
+  const [isVideoEnabled, setIsVideoEnabled] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState('');
+
+  const videoInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const notify = (text: string) => {
+    setMessage(text);
+    setTimeout(() => setMessage(''), 4000);
+  };
+
+  const loadData = async () => {
+    setLoading(true);
+
+    try {
+      const [seriesResult, settingsResult] = await Promise.all([
+        supabase
+          .from('video_series')
+          .select('*')
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('video_settings')
+          .select('is_enabled')
+          .eq('id', 1)
+          .single()
+      ]);
+
+      if (seriesResult.error) throw seriesResult.error;
+      if (settingsResult.error) throw settingsResult.error;
+
+      setSeriesList(seriesResult.data || []);
+      setIsVideoEnabled(settingsResult.data.is_enabled);
+    } catch (err: any) {
+      notify(err.message || 'Data load nahi hua.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loadEpisodes = async (id: string) => {
+    setSeriesId(id);
+
+    const series = seriesList.find(item => item.id === id);
+    if (series) setSelectedSeries(series);
+
+    setEpisodeId('');
+    resetEpisodeForm();
+
+    const { data, error } = await supabase
+      .from('video_episodes')
+      .select('*')
+      .eq('series_id', id)
+      .order('episode_number', { ascending: true });
+
+    if (error) {
+      notify(error.message);
+      return;
+    }
+
+    setEpisodes(data || []);
+
+    const nextNumber = (data || []).reduce(
+      (max, item) => Math.max(max, item.episode_number),
+      0
+    ) + 1;
+
+    setEpisodeNumber(String(nextNumber));
+  };
+
+  const resetSeriesForm = () => {
+    setEditingSeriesId('');
+    setSeriesTitle('');
+    setGenre('Action');
+    setDescription('');
+    setPosterUrl('');
+  };
+
+  const resetEpisodeForm = () => {
+    setEpisodeId('');
+    setEpisodeTitle('');
+    setEpisodeDescription('');
+    setVideoUrl('');
+    setThumbnailUrl('');
+    setDuration('0');
+    setVideoFile(null);
+
+    if (videoInputRef.current) {
+      videoInputRef.current.value = '';
+    }
+  };
+
+  const saveSeries = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (!seriesTitle.trim()) {
+      notify('Series title zaroori hai.');
+      return;
+    }
+
+    setSaving(true);
+
+    try {
+      const values = {
+        title: seriesTitle.trim(),
+        genre,
+        description: description.trim(),
+        poster_url: posterUrl.trim() || null
+      };
+
+      if (editingSeriesId) {
+        const { error } = await supabase
+          .from('video_series')
+          .update(values)
+          .eq('id', editingSeriesId);
+
+        if (error) throw error;
+        notify('Video series updated!');
+      } else {
+        const { error } = await supabase
+          .from('video_series')
+          .insert([values]);
+
+        if (error) throw error;
+        notify('New video series created!');
+      }
+
+      resetSeriesForm();
+      await loadData();
+    } catch (err: any) {
+      notify(err.message || 'Series save nahi hui.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const editSeries = (series: VideoSeries) => {
+    setEditingSeriesId(series.id);
+    setSeriesTitle(series.title);
+    setGenre(series.genre || 'Action');
+    setDescription(series.description || '');
+    setPosterUrl(series.poster_url || '');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const deleteSeries = async (series: VideoSeries) => {
+    if (!window.confirm(
+      `Delete "${series.title}" and all its episodes?`
+    )) return;
+
+    setSaving(true);
+
+    try {
+      const { data: episodeRows, error: fetchError } = await supabase
+        .from('video_episodes')
+        .select('id, storage_path')
+        .eq('series_id', series.id);
+
+      if (fetchError) throw fetchError;
+
+      const paths = (episodeRows || [])
+        .map(item => item.storage_path)
+        .filter((path): path is string => Boolean(path));
+
+      if (paths.length > 0) {
+        const { error: storageError } = await supabase.storage
+          .from('storyvoid-videos')
+          .remove(paths);
+
+        if (storageError) throw storageError;
+      }
+
+      const { error: episodeError } = await supabase
+        .from('video_episodes')
+        .delete()
+        .eq('series_id', series.id);
+
+      if (episodeError) throw episodeError;
+
+      const { error: seriesError } = await supabase
+        .from('video_series')
+        .delete()
+        .eq('id', series.id);
+
+      if (seriesError) throw seriesError;
+
+      if (selectedSeries?.id === series.id) {
+        setSelectedSeries(null);
+        setSeriesId('');
+        setEpisodes([]);
+      }
+
+      notify('Series and its episodes deleted.');
+      await loadData();
+    } catch (err: any) {
+      notify(err.message || 'Delete failed.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const saveEpisode = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (!seriesId) {
+      notify('Pehle video series select karo.');
+      return;
+    }
+
+    if (!episodeTitle.trim()) {
+      notify('Episode title zaroori hai.');
+      return;
+    }
+
+    if (!episodeId && !videoFile && !videoUrl.trim()) {
+      notify('MP4 file upload karo ya video URL paste karo.');
+      return;
+    }
+
+    if (videoFile && videoFile.type !== 'video/mp4') {
+      notify('Sirf MP4 video file supported hai.');
+      return;
+    }
+
+    const number = Number(episodeNumber);
+    const seconds = Number(duration);
+
+    if (!Number.isInteger(number) || number < 1) {
+      notify('Valid episode number enter karo.');
+      return;
+    }
+
+    if (!Number.isFinite(seconds) || seconds < 0) {
+      notify('Valid duration enter karo.');
+      return;
+    }
+
+    setSaving(true);
+
+    let uploadedPath = '';
+
+    try {
+      let finalVideoUrl = videoUrl.trim() || null;
+      let finalStoragePath: string | null = null;
+
+      if (videoFile) {
+        const safeName = videoFile.name
+          .replace(/[^a-zA-Z0-9.-]/g, '-');
+
+        const path =
+          `${seriesId}/${Date.now()}-${safeName}`;
+
+        const { error: uploadError } = await supabase.storage
+          .from('storyvoid-videos')
+          .upload(path, videoFile, {
+            contentType: 'video/mp4',
+            upsert: false
+          });
+
+        if (uploadError) throw uploadError;
+
+        uploadedPath = path;
+        finalStoragePath = path;
+        finalVideoUrl = null;
+      } else if (episodeId) {
+        const existing = episodes.find(item => item.id === episodeId);
+
+        if (existing?.storage_path && !videoUrl.trim()) {
+          finalStoragePath = existing.storage_path;
+          finalVideoUrl = null;
+        }
+      }
+
+      const values = {
+        series_id: seriesId,
+        episode_number: number,
+        title: episodeTitle.trim(),
+        description: episodeDescription.trim(),
+        video_url: finalVideoUrl,
+        storage_path: finalStoragePath,
+        thumbnail_url: thumbnailUrl.trim() || null,
+        duration_seconds: seconds
+      };
+
+      if (episodeId) {
+        const { error } = await supabase
+          .from('video_episodes')
+          .update(values)
+          .eq('id', episodeId);
+
+        if (error) throw error;
+
+        const oldEpisode = episodes.find(item => item.id === episodeId);
+
+        if (
+          oldEpisode?.storage_path &&
+          oldEpisode.storage_path !== finalStoragePath
+        ) {
+          await supabase.storage
+            .from('storyvoid-videos')
+            .remove([oldEpisode.storage_path]);
+        }
+
+        notify('Episode updated!');
+      } else {
+        const { error } = await supabase
+          .from('video_episodes')
+          .insert([values]);
+
+        if (error) throw error;
+        notify('New episode added!');
+      }
+
+      resetEpisodeForm();
+      await loadEpisodes(seriesId);
+    } catch (err: any) {
+      if (uploadedPath) {
+        await supabase.storage
+          .from('storyvoid-videos')
+          .remove([uploadedPath]);
+      }
+
+      notify(err.message || 'Episode save failed.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const editEpisode = (episode: VideoEpisode) => {
+    setEpisodeId(episode.id);
+    setEpisodeNumber(String(episode.episode_number));
+    setEpisodeTitle(episode.title);
+    setEpisodeDescription(episode.description || '');
+    setVideoUrl(episode.video_url || '');
+    setThumbnailUrl(episode.thumbnail_url || '');
+    setDuration(String(episode.duration_seconds || 0));
+    setVideoFile(null);
+
+    if (videoInputRef.current) {
+      videoInputRef.current.value = '';
+    }
+
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const deleteEpisode = async (episode: VideoEpisode) => {
+    if (!window.confirm(`Delete Episode ${episode.episode_number}?`)) {
+      return;
+    }
+
+    setSaving(true);
+
+    try {
+      if (episode.storage_path) {
+        const { error: storageError } = await supabase.storage
+          .from('storyvoid-videos')
+          .remove([episode.storage_path]);
+
+        if (storageError) throw storageError;
+      }
+
+      const { error } = await supabase
+        .from('video_episodes')
+        .delete()
+        .eq('id', episode.id);
+
+      if (error) throw error;
+
+      notify('Episode deleted.');
+      await loadEpisodes(seriesId);
+    } catch (err: any) {
+      notify(err.message || 'Episode delete failed.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const toggleEpisodePublish = async (episode: VideoEpisode) => {
+    const { error } = await supabase
+      .from('video_episodes')
+      .update({ is_published: !episode.is_published })
+      .eq('id', episode.id);
+
+    if (error) {
+      notify(error.message);
+      return;
+    }
+
+    await loadEpisodes(seriesId);
+    notify('Episode publish status changed.');
+  };
+
+  const toggleSeriesPublish = async (series: VideoSeries) => {
+    const { error } = await supabase
+      .from('video_series')
+      .update({ is_published: !series.is_published })
+      .eq('id', series.id);
+
+    if (error) {
+      notify(error.message);
+      return;
+    }
+
+    await loadData();
+    notify('Series publish status changed.');
+  };
+
+  const toggleVideoSystem = async () => {
+    const nextValue = !isVideoEnabled;
+
+    const { error } = await supabase
+      .from('video_settings')
+      .update({
+        is_enabled: nextValue,
+        updated_at: new Date().toISOString()
+      })
+      .eq('id', 1);
+
+    if (error) {
+      notify(error.message);
+      return;
+    }
+
+    setIsVideoEnabled(nextValue);
+    notify(nextValue ? 'Video system enabled.' : 'Video system disabled.');
+  };
+
+  return (
+    <div className="space-y-4">
+
+      <div className="bg-[#16131c] p-4 rounded-2xl border border-gray-800">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h3 className="text-xs font-black text-orange-400">
+              🎬 VIDEO SYSTEM
+            </h3>
+            <p className="text-[10px] text-gray-400 mt-1">
+              {isVideoEnabled ? 'Video system is ON' : 'Video system is OFF'}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={toggleVideoSystem}
+            className={`px-4 py-2 rounded-xl text-xs font-bold ${
+              isVideoEnabled
+                ? 'bg-green-700 text-white'
+                : 'bg-red-700 text-white'
+            }`}
+          >
+            {isVideoEnabled ? '🟢 ON' : '🔴 OFF'}
+          </button>
+        </div>
+      </div>
+
+      {message && (
+        <div className="bg-[#2a1c12] border border-orange-500/40 rounded-xl p-3 text-xs text-orange-300">
+          {message}
+        </div>
+      )}
+
+      <form
+        onSubmit={saveSeries}
+        className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 space-y-3"
+      >
+        <h3 className="text-xs font-bold text-orange-400">
+          {editingSeriesId ? '✏️ EDIT VIDEO SERIES' : '➕ CREATE VIDEO SERIES'}
+        </h3>
+
+        <input
+          value={seriesTitle}
+          onChange={e => setSeriesTitle(e.target.value)}
+          placeholder="Series title"
+          className={inputClass}
+          required
+        />
+
+        <select
+          value={genre}
+          onChange={e => setGenre(e.target.value)}
+          className={inputClass}
+        >
+          {[
+            'Action', 'Fantasy', 'Romance', 'Thriller',
+            'Horror', 'Mystery', 'Drama', 'Comedy',
+            'Sci-Fi', 'Crime'
+          ].map(item => (
+            <option key={item} value={item}>{item}</option>
+          ))}
+        </select>
+
+        <textarea
+          value={description}
+          onChange={e => setDescription(e.target.value)}
+          placeholder="Series description"
+          className={inputClass}
+          rows={3}
+        />
+
+        <input
+          value={posterUrl}
+          onChange={e => setPosterUrl(e.target.value)}
+          placeholder="Poster image URL (optional)"
+          className={inputClass}
+        />
+
+        <div className="flex gap-2">
+          <button
+            disabled={saving}
+            className="flex-1 bg-orange-500 text-white rounded-xl py-3 text-xs font-bold disabled:opacity-50"
+          >
+            {saving ? 'Saving...' : editingSeriesId ? 'Update Series' : 'Create Series'}
+          </button>
+
+          {editingSeriesId && (
+            <button
+              type="button"
+              onClick={resetSeriesForm}
+              className="px-4 bg-gray-700 text-white rounded-xl text-xs"
+            >
+              Cancel
+            </button>
+          )}
+        </div>
+      </form>
+
+      <div className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 space-y-3">
+        <h3 className="text-xs font-bold text-orange-400">
+          📚 VIDEO SERIES ({seriesList.length})
+        </h3>
+
+        {loading ? (
+          <p className="text-xs text-gray-400">Loading...</p>
+        ) : seriesList.length === 0 ? (
+          <p className="text-xs text-gray-400">No video series created yet.</p>
+        ) : (
+          seriesList.map(series => (
+            <div
+              key={series.id}
+              className="bg-[#0f0d13] border border-gray-800 rounded-xl p-3 space-y-2"
+            >
+              <div className="flex gap-3">
+                {series.poster_url && (
+                  <img
+                    src={series.poster_url}
+                    alt={series.title}
+                    className="w-16 h-20 object-cover rounded-lg"
+                  />
+                )}
+
+                <div className="flex-1 min-w-0">
+                  <p className="text-xs font-bold text-white">
+                    {series.title}
+                  </p>
+                  <p className="text-[10px] text-gray-400">
+                    {series.genre || 'Video'}
+                  </p>
+                  <p className="text-[10px] mt-1">
+                    {series.is_published
+                      ? '🟢 Published'
+                      : '🟡 Unpublished'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => loadEpisodes(series.id)}
+                  className="bg-orange-600 text-white rounded-lg px-3 py-2 text-[10px] font-bold"
+                >
+                  Manage Episodes
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => editSeries(series)}
+                  className="bg-gray-700 text-white rounded-lg px-3 py-2 text-[10px]"
+                >
+                  Edit
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => toggleSeriesPublish(series)}
+                  className="bg-blue-800 text-white rounded-lg px-3 py-2 text-[10px]"
+                >
+                  {series.is_published ? 'Unpublish' : 'Publish'}
+                </button>
+
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => deleteSeries(series)}
+                  className="bg-red-900 text-white rounded-lg px-3 py-2 text-[10px]"
+                >
+                  Delete
+                </button>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      {selectedSeries && (
+        <>
+          <form
+            onSubmit={saveEpisode}
+            className="bg-[#16131c] p-4 rounded-2xl border border-orange-500/40 space-y-3"
+          >
+            <h3 className="text-xs font-bold text-orange-400">
+              🎥 {episodeId ? 'EDIT EPISODE' : 'ADD EPISODE'}
+            </h3>
+
+            <p className="text-[10px] text-gray-400">
+              Series: {selectedSeries.title}
+            </p>
+
+            <input
+              type="number"
+              min="1"
+              value={episodeNumber}
+              onChange={e => setEpisodeNumber(e.target.value)}
+              placeholder="Episode number"
+              className={inputClass}
+              required
+            />
+
+            <input
+              value={episodeTitle}
+              onChange={e => setEpisodeTitle(e.target.value)}
+              placeholder="Episode title"
+              className={inputClass}
+              required
+            />
+
+            <textarea
+              value={episodeDescription}
+              onChange={e => setEpisodeDescription(e.target.value)}
+              placeholder="Episode description"
+              className={inputClass}
+              rows={2}
+            />
+
+            <div className="border border-dashed border-orange-500/50 rounded-xl p-3">
+              <label className="text-[10px] text-gray-400 block mb-2">
+                Upload MP4 video (optional if URL is used)
+              </label>
+
+              <input
+                ref={videoInputRef}
+                type="file"
+                accept="video/mp4,.mp4"
+                onChange={e => {
+                  setVideoFile(e.target.files?.[0] || null);
+                  if (e.target.files?.[0]) setVideoUrl('');
+                }}
+                className="w-full text-xs text-gray-300"
+              />
+
+              {videoFile && (
+                <p className="text-[10px] text-orange-400 mt-2 break-all">
+                  {videoFile.name} · {(videoFile.size / (1024 * 1024)).toFixed(2)} MB
+                </p>
+              )}
+            </div>
+
+            <div className="text-center text-[10px] text-gray-500">
+              — OR PASTE VIDEO URL —
+            </div>
+
+            <input
+              value={videoUrl}
+              onChange={e => {
+                setVideoUrl(e.target.value);
+                if (e.target.value) {
+                  setVideoFile(null);
+                  if (videoInputRef.current) {
+                    videoInputRef.current.value = '';
+                  }
+                }
+              }}
+              placeholder="https://example.com/video.mp4"
+              className={inputClass}
+            />
+
+            <input
+              value={thumbnailUrl}
+              onChange={e => setThumbnailUrl(e.target.value)}
+              placeholder="Episode thumbnail URL (optional)"
+              className={inputClass}
+            />
+
+            <input
+              type="number"
+              min="0"
+              value={duration}
+              onChange={e => setDuration(e.target.value)}
+              placeholder="Duration in seconds"
+              className={inputClass}
+            />
+
+            <div className="flex gap-2">
+              <button
+                disabled={saving}
+                className="flex-1 bg-orange-500 text-white rounded-xl py-3 text-xs font-bold disabled:opacity-50"
+              >
+                {saving ? 'Saving...' : episodeId ? 'Update Episode' : 'Add Episode'}
+              </button>
+
+              {episodeId && (
+                <button
+                  type="button"
+                  onClick={resetEpisodeForm}
+                  className="px-4 bg-gray-700 text-white rounded-xl text-xs"
+                >
+                  Cancel
+                </button>
+              )}
+            </div>
+          </form>
+
+          <div className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 space-y-3">
+            <h3 className="text-xs font-bold text-orange-400">
+              EPISODES ({episodes.length})
+            </h3>
+
+            {episodes.map(episode => (
+              <div
+                key={episode.id}
+                className="bg-[#0f0d13] border border-gray-800 rounded-xl p-3 space-y-2"
+              >
+                <p className="text-xs text-white font-bold">
+                  Episode {episode.episode_number}: {episode.title}
+                </p>
+
+                <p className="text-[10px] text-gray-400">
+                  {episode.is_published ? '🟢 Published' : '🟡 Unpublished'}
+                </p>
+
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => editEpisode(episode)}
+                    className="bg-gray-700 text-white rounded-lg px-3 py-2 text-[10px]"
+                  >
+                    Edit
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => toggleEpisodePublish(episode)}
+                    className="bg-blue-800 text-white rounded-lg px-3 py-2 text-[10px]"
+                  >
+                    {episode.is_published ? 'Unpublish' : 'Publish'}
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => deleteEpisode(episode)}
+                    className="bg-red-900 text-white rounded-lg px-3 py-2 text-[10px]"
+                  >
+                    Delete
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+};
+    
+  
+  
