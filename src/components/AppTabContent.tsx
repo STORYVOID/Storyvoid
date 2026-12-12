@@ -1,12 +1,13 @@
 import React from 'react';
 import { HomeTab } from './HomeTab';
 import { SearchView } from './SearchView';
+import { VideoTab } from './VideoTab';
 import { LibraryView } from './LibraryView';
 import { ProfileView } from './ProfileView';
 import { AdminPanel } from '../AdminPanel';
 
 interface AppTabContentProps {
-  activeTab: 'home' | 'search' | 'library' | 'profile' | 'admin';
+  activeTab: 'home' | 'search' | 'video' | 'library' | 'profile' | 'admin';
   isAdmin: boolean;
   homeProps: any;
   stories: any[];
@@ -53,6 +54,9 @@ export const AppTabContent: React.FC<AppTabContentProps> = ({
           onEpisodeClick={onEpisodeClick}
         />
       );
+
+    case 'video':
+      return <VideoTab />;
 
     case 'library':
       return (
