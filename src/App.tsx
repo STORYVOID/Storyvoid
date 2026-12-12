@@ -1,5 +1,3 @@
-File: "src/App.tsx"
-
 import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from './supabaseClient';
 
@@ -23,7 +21,7 @@ export default function App() {
   const [showLaunchPromos, setShowLaunchPromos] = useState(false);
   const launchPromoShownRef = useRef(false);
 
-  const [activeTab, setActiveTab] = useState<'home' | 'search' | 'library' | 'profile' | 'admin'>('home');
+  const [activeTab, setActiveTab] = useState<'home' | 'search' | 'video' | 'library' | 'profile' | 'admin'>('home');
 
   const [coins, setCoins] = useState(30);
   const [isCoinStoreOpen, setIsCoinStoreOpen] = useState(false);
@@ -650,4 +648,4 @@ export default function App() {
 
     </div>
   );
-                                                 }
+        }
