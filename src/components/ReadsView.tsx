@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { supabase } from '../supabaseClient';
 
 type Book = {
@@ -67,6 +67,11 @@ export const ReadsView: React.FC<Props> = ({
   const [message, setMessage] = useState('');
   const [touchStart, setTouchStart] = useState<number | null>(null);
 
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isLandscape, setIsLandscape] = useState(false);
+
+  const readerRef = useRef<HTMLElement | null>(null);
+
   const loadBooks = async () => {
     setLoading(true);
 
@@ -88,6 +93,71 @@ export const ReadsView: React.FC<Props> = ({
   useEffect(() => {
     loadBooks();
   }, []);
+
+  useEffect(() => {
+    const updateFullscreen = () => {
+      const active = !!document.fullscreenElement;
+      setIsFullscreen(active);
+
+      if (!active) {
+        try {
+          (screen as any).orientation?.unlock?.();
+        } catch {
+          // Device orientation unlock is optional.
+        }
+
+        setIsLandscape(false);
+      }
+    };
+
+    document.addEventListener('fullscreenchange', updateFullscreen);
+
+    return () => {
+      document.removeEventListener('fullscreenchange', updateFullscreen);
+    };
+  }, []);
+
+  const toggleFullscreen = async () => {
+    try {
+      if (!document.fullscreenElement) {
+        if (!readerRef.current?.requestFullscreen) {
+          setMessage('Is device/browser mein fullscreen supported nahi hai.');
+          return;
+        }
+
+        await readerRef.current.requestFullscreen();
+        setIsFullscreen(true);
+      } else {
+        await document.exitFullscreen();
+        setIsFullscreen(false);
+      }
+    } catch {
+      setMessage('Fullscreen start nahi hua. Device/browser support check karo.');
+    }
+  };
+
+  const toggleOrientation = async () => {
+    if (!isFullscreen) {
+      setMessage('Pehle fullscreen ON karo, phir rotation try karo.');
+      return;
+    }
+
+    try {
+      const orientation = (screen as any).orientation;
+
+      if (!orientation?.lock) {
+        setMessage('Rotation lock supported nahi hai. Phone ka Auto-rotate ON karo.');
+        return;
+      }
+
+      const nextOrientation = isLandscape ? 'portrait' : 'landscape';
+
+      await orientation.lock(nextOrientation);
+      setIsLandscape(!isLandscape);
+    } catch {
+      setMessage('Rotation lock nahi hua. Phone ka Auto-rotate ON karke dekho.');
+    }
+  };
 
   const openBook = async (book: Book) => {
     setSelectedBook(book);
@@ -123,6 +193,7 @@ export const ReadsView: React.FC<Props> = ({
     setChapters((chapterResult.data || []) as Chapter[]);
 
     const unlockMap: Record<string, boolean> = {};
+
     (unlockResult.data || []).forEach((item: any) => {
       unlockMap[item.chapter_id] = true;
     });
@@ -203,7 +274,7 @@ export const ReadsView: React.FC<Props> = ({
         : 1;
 
     const savedIndex = data.findIndex(
-      (page: any) => page.page_number === savedPage
+      (item: any) => item.page_number === savedPage
     );
 
     setPageIndex(savedIndex >= 0 ? savedIndex : 0);
@@ -224,7 +295,9 @@ export const ReadsView: React.FC<Props> = ({
         onConflict: 'user_id,book_id'
       });
 
-    if (error) console.error('Reading progress error:', error);
+    if (error) {
+      console.error('Reading progress error:', error);
+    }
   };
 
   const flipPage = (direction: 'next' | 'prev') => {
@@ -259,6 +332,7 @@ export const ReadsView: React.FC<Props> = ({
     );
 
     const startIndex = currentIndex < 0 ? 0 : currentIndex;
+
     const nextIndex =
       (startIndex + direction + music.length) % music.length;
 
@@ -304,14 +378,41 @@ export const ReadsView: React.FC<Props> = ({
     const behindPage = pages[behindIndex];
 
     return (
-      <section className="max-w-2xl mx-auto space-y-2">
-
+      <section
+        ref={readerRef}
+        className={`sv-reader-shell max-w-2xl mx-auto space-y-2 ${
+          isFullscreen ? 'sv-reader-fullscreen' : ''
+        }`}
+      >
         <style>{`
+          .sv-reader-shell {
+            position: relative;
+          }
+
+          .sv-reader-fullscreen {
+            position: fixed !important;
+            inset: 0;
+            z-index: 99999;
+            width: 100%;
+            max-width: none !important;
+            height: 100dvh;
+            min-height: 100dvh;
+            overflow: hidden;
+            box-sizing: border-box;
+            padding: 8px;
+            margin: 0 !important;
+            background: #0e0c12;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+          }
+
           .sv-book-stage {
             position: relative;
             width: 100%;
             perspective: 1600px;
             transform-style: preserve-3d;
+            touch-action: pan-y;
           }
 
           .sv-book-sheet {
@@ -373,6 +474,7 @@ export const ReadsView: React.FC<Props> = ({
             overflow: auto;
             padding: 10px;
             background: #17131d;
+            box-sizing: border-box;
           }
 
           .sv-book-page-image {
@@ -393,6 +495,7 @@ export const ReadsView: React.FC<Props> = ({
             line-height: 1.8;
             white-space: pre-wrap;
             padding: 12px 8px;
+            box-sizing: border-box;
           }
 
           .sv-book-page-number {
@@ -402,32 +505,115 @@ export const ReadsView: React.FC<Props> = ({
             padding: 5px;
           }
 
+          .sv-reader-fullscreen .sv-reader-stage-wrap {
+            flex: 1;
+            min-height: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+          }
+
+          .sv-reader-fullscreen .sv-book-stage {
+            height: 100%;
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+          }
+
+          .sv-reader-fullscreen .sv-book-sheet {
+            width: min(100%, 1000px);
+            height: 100%;
+            max-height: 100%;
+            min-height: 0;
+            aspect-ratio: auto;
+          }
+
+          .sv-reader-fullscreen .sv-book-page-content {
+            padding: 8px;
+          }
+
+          .sv-reader-fullscreen .sv-reader-topbar {
+            flex-shrink: 0;
+            min-height: 24px;
+          }
+
+          .sv-reader-fullscreen .sv-reader-controls {
+            flex-shrink: 0;
+            padding-bottom: 2px;
+          }
+
+          .sv-reader-fullscreen .sv-book-page-text {
+            font-size: 17px;
+          }
+
           @media (max-width: 480px) {
             .sv-book-sheet {
               min-height: 0;
               max-height: 74vh;
               aspect-ratio: 3 / 4;
             }
+
             .sv-book-page-content {
               padding: 6px;
             }
           }
+
+          @media (orientation: landscape) {
+            .sv-reader-fullscreen .sv-book-sheet {
+              width: min(100%, 1200px);
+              height: 100%;
+            }
+
+            .sv-reader-fullscreen .sv-book-page-image {
+              max-height: 100%;
+            }
+          }
         `}</style>
+                <div className="sv-reader-topbar flex items-center justify-between px-1 py-1">
+          {isFullscreen ? (
+            <span className="text-[9px] tracking-[2px] text-orange-400 font-bold">
+              STORYVOID READS
+            </span>
+          ) : (
+            <>
+              <button
+                onClick={() => setSelectedChapter(null)}
+                className="text-orange-400 text-sm font-bold"
+              >
+                ← Chapters
+              </button>
 
-        <div className="flex items-center justify-between px-1 py-1">
-          <button
-            onClick={() => setSelectedChapter(null)}
-            className="text-orange-400 text-sm font-bold"
-          >
-            ← Chapters
-          </button>
+              <span className="text-xs text-gray-400 truncate mx-2">
+                {selectedChapter.title}
+              </span>
+            </>
+          )}
 
-          <span className="text-xs text-gray-400 truncate">
-            {selectedChapter.title}
-          </span>
+          <div className="flex items-center gap-1 shrink-0">
+            {isFullscreen && (
+              <button
+                onClick={toggleOrientation}
+                className="w-8 h-8 rounded-lg text-gray-300 text-lg"
+                aria-label="Rotate screen"
+                title="Rotate screen"
+              >
+                ↻
+              </button>
+            )}
+
+            <button
+              onClick={toggleFullscreen}
+              className="w-8 h-8 rounded-lg text-gray-300 text-lg"
+              aria-label="Toggle fullscreen"
+              title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+            >
+              {isFullscreen ? '✕' : '⛶'}
+            </button>
+          </div>
         </div>
 
-        {music.length > 0 && (
+        {!isFullscreen && music.length > 0 && (
           <div className="flex items-center gap-1.5 px-2 py-2 rounded-xl bg-[#17131d]/80 border border-white/10">
             <span className="text-[11px] text-orange-400 font-semibold whitespace-nowrap">
               🎵 Reading Music
@@ -442,6 +628,7 @@ export const ReadsView: React.FC<Props> = ({
               className="min-w-0 flex-1 text-[10px] px-2 py-2 rounded-lg bg-[#292332] text-gray-200 border border-white/10 outline-none"
             >
               <option value="">Select</option>
+
               {music.map(item => (
                 <option key={item.id} value={item.id}>
                   {item.title}
@@ -480,6 +667,7 @@ export const ReadsView: React.FC<Props> = ({
             <button
               onClick={stopMusic}
               className="w-7 h-7 shrink-0 rounded-lg bg-white/5 text-gray-400"
+              title="Stop music"
             >
               ×
             </button>
@@ -496,43 +684,47 @@ export const ReadsView: React.FC<Props> = ({
           />
         )}
 
-        <div
-          className="sv-book-stage"
-          onTouchStart={e => setTouchStart(e.touches[0].clientX)}
-          onTouchEnd={e => {
-            if (touchStart === null) return;
+        <div className="sv-reader-stage-wrap">
+          <div
+            className="sv-book-stage"
+            onTouchStart={e => {
+              setTouchStart(e.touches[0].clientX);
+            }}
+            onTouchEnd={e => {
+              if (touchStart === null) return;
 
-            const delta = e.changedTouches[0].clientX - touchStart;
+              const delta =
+                e.changedTouches[0].clientX - touchStart;
 
-            if (Math.abs(delta) > 45) {
-              flipPage(delta < 0 ? 'next' : 'prev');
-            }
+              if (Math.abs(delta) > 45) {
+                flipPage(delta < 0 ? 'next' : 'prev');
+              }
 
-            setTouchStart(null);
-          }}
-        >
-          <div className="sv-book-sheet">
+              setTouchStart(null);
+            }}
+          >
+            <div className="sv-book-sheet">
+              <div className="sv-book-under">
+                {renderPageContent(isFlipping ? behindPage : page)}
+              </div>
 
-            <div className="sv-book-under">
-              {renderPageContent(isFlipping ? behindPage : page)}
+              <div
+                key={`${page?.id}-${isFlipping ? 'turning' : 'static'}`}
+                className={`sv-book-front ${
+                  isFlipping
+                    ? flipDirection === 'next'
+                      ? 'sv-flip-next'
+                      : 'sv-flip-prev'
+                    : ''
+                }`}
+              >
+                {renderPageContent(page)}
+              </div>
             </div>
-
-            <div
-              key={`${page?.id}-${isFlipping ? 'turning' : 'static'}`}
-              className={`sv-book-front ${
-                isFlipping
-                  ? flipDirection === 'next'
-                    ? 'sv-flip-next'
-                    : 'sv-flip-prev'
-                  : ''
-              }`}
-            >
-              {renderPageContent(page)}
-            </div>
-
           </div>
         </div>
-                <div className="flex items-center justify-center gap-5 py-1">
+
+        <div className="sv-reader-controls flex items-center justify-center gap-5 py-1">
           <button
             disabled={pageIndex === 0 || isFlipping}
             onClick={() => flipPage('prev')}
@@ -541,6 +733,10 @@ export const ReadsView: React.FC<Props> = ({
           >
             ‹
           </button>
+
+          <span className="text-[10px] text-gray-500">
+            {pageIndex + 1} / {pages.length}
+          </span>
 
           <button
             disabled={pageIndex === pages.length - 1 || isFlipping}
@@ -551,6 +747,12 @@ export const ReadsView: React.FC<Props> = ({
             ›
           </button>
         </div>
+
+        {message && (
+          <p className="text-xs text-orange-300 text-center px-2">
+            {message}
+          </p>
+        )}
       </section>
     );
   }
@@ -559,7 +761,6 @@ export const ReadsView: React.FC<Props> = ({
   if (selectedBook) {
     return (
       <section className="max-w-xl mx-auto space-y-4">
-
         <button
           onClick={() => setSelectedBook(null)}
           className="text-orange-400 text-sm font-bold"
@@ -601,6 +802,7 @@ export const ReadsView: React.FC<Props> = ({
           >
             <span>
               <b>Chapter {ch.chapter_number}</b>
+
               <span className="block text-xs text-gray-400">
                 {ch.title}
               </span>
@@ -635,7 +837,6 @@ export const ReadsView: React.FC<Props> = ({
   // BOOK CATALOG
   return (
     <section className="max-w-3xl mx-auto space-y-4">
-
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-black">
