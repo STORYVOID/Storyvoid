@@ -55,10 +55,10 @@ export const ReadsView: React.FC<Props> = ({
   const [selectedChapter, setSelectedChapter] = useState<Chapter | null>(null);
 
   const [pageIndex, setPageIndex] = useState(0);
-  const [fontSize, setFontSize] = useState(18);
   const [musicUrl, setMusicUrl] = useState('');
   const [musicTitle, setMusicTitle] = useState('');
-  const [isMusicPlaying, setIsMusicPlaying] = useState(false);
+  const [selectedMusicId, setSelectedMusicId] = useState('');
+  const [repeatMusic, setRepeatMusic] = useState(true);
 
   const [unlocked, setUnlocked] = useState<Record<string, boolean>>({});
   const [loading, setLoading] = useState(true);
@@ -169,7 +169,6 @@ export const ReadsView: React.FC<Props> = ({
       }));
     }
 
-    // image_url bhi load hoga, taaki uploaded page image reader mein dikhe.
     const { data, error } = await supabase
       .from('book_pages')
       .select('id,page_number,content,image_url')
@@ -237,25 +236,43 @@ export const ReadsView: React.FC<Props> = ({
   };
 
   const selectMusic = (item: Music) => {
+    setSelectedMusicId(item.id);
     setMusicUrl(item.audio_url);
     setMusicTitle(item.title);
-    setIsMusicPlaying(true);
+  };
+
+  const changeMusic = (direction: number) => {
+    if (music.length === 0) return;
+
+    const currentIndex = music.findIndex(
+      item => item.id === selectedMusicId
+    );
+
+    const startIndex = currentIndex < 0 ? 0 : currentIndex;
+    const nextIndex =
+      (startIndex + direction + music.length) % music.length;
+
+    selectMusic(music[nextIndex]);
   };
 
   const stopMusic = () => {
     setMusicUrl('');
     setMusicTitle('');
-    setIsMusicPlaying(false);
+    setSelectedMusicId('');
   };
+
+  const currentMusicIndex = music.findIndex(
+    item => item.id === selectedMusicId
+  );
 
   // PAGE READER
   if (selectedChapter) {
     const page = pages[pageIndex];
 
     return (
-      <section className="max-w-xl mx-auto space-y-3">
+      <section className="max-w-2xl mx-auto space-y-2">
 
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center justify-between px-1 py-1">
           <button
             onClick={() => setSelectedChapter(null)}
             className="text-orange-400 text-sm font-bold"
@@ -263,70 +280,84 @@ export const ReadsView: React.FC<Props> = ({
             ← Chapters
           </button>
 
-          <span className="text-xs text-gray-400">
+          <span className="text-xs text-gray-400 truncate">
             {selectedChapter.title}
           </span>
-
-          <button
-            onClick={() => setFontSize(v => Math.max(14, v - 1))}
-            className="px-2 py-1 bg-[#211d29] rounded"
-          >
-            A−
-          </button>
-
-          <button
-            onClick={() => setFontSize(v => Math.min(26, v + 1))}
-            className="px-2 py-1 bg-[#211d29] rounded"
-          >
-            A+
-          </button>
         </div>
 
         {music.length > 0 && (
-          <div className="bg-[#17131d] border border-[#302b39] rounded-xl p-3 space-y-2">
-            <p className="text-xs font-bold text-orange-400">
+          <div className="flex items-center gap-1.5 px-2 py-2 rounded-xl bg-[#17131d]/80 border border-white/10">
+            <span className="text-[11px] text-orange-400 font-semibold whitespace-nowrap">
               🎵 Reading Music
-            </p>
+            </span>
 
-            <div className="flex flex-wrap gap-2">
+            <select
+              value={selectedMusicId}
+              onChange={e => {
+                const item = music.find(m => m.id === e.target.value);
+                if (item) selectMusic(item);
+              }}
+              className="min-w-0 flex-1 text-[10px] px-2 py-2 rounded-lg bg-[#292332] text-gray-200 border border-white/10 outline-none"
+            >
+              <option value="">Select</option>
               {music.map(item => (
-                <button
-                  key={item.id}
-                  onClick={() => selectMusic(item)}
-                  className="text-xs px-3 py-2 rounded-lg bg-[#272130]"
-                >
+                <option key={item.id} value={item.id}>
                   {item.title}
-                </button>
+                </option>
               ))}
+            </select>
 
-              <button
-                onClick={stopMusic}
-                className="text-xs px-3 py-2 rounded-lg bg-red-900/40 text-red-300"
-              >
-                Stop
-              </button>
-            </div>
+            <button
+              onClick={() => changeMusic(-1)}
+              disabled={music.length < 2}
+              className="w-7 h-7 shrink-0 rounded-lg bg-white/5 text-gray-300 disabled:opacity-30"
+              aria-label="Previous music"
+            >
+              ‹
+            </button>
 
-            {musicTitle && (
-              <p className="text-[10px] text-gray-400">
-                Selected: {musicTitle}
-              </p>
-            )}
+            <button
+              onClick={() => changeMusic(1)}
+              disabled={music.length < 2}
+              className="w-7 h-7 shrink-0 rounded-lg bg-white/5 text-gray-300 disabled:opacity-30"
+              aria-label="Next music"
+            >
+              ›
+            </button>
 
-            {musicUrl && (
-              <audio
-                key={musicUrl}
-                src={musicUrl}
-                controls
-                autoPlay={isMusicPlaying}
-                loop
-                className="w-full h-9"
-              />
-            )}
+            <button
+              onClick={() => setRepeatMusic(v => !v)}
+              className={`w-7 h-7 shrink-0 rounded-lg text-xs ${
+                repeatMusic
+                  ? 'bg-orange-500/20 text-orange-400'
+                  : 'bg-white/5 text-gray-400'
+              }`}
+              aria-label="Toggle repeat"
+              title="Repeat"
+            >
+              ↻
+            </button>
+
+            <button
+              onClick={stopMusic}
+              className="w-7 h-7 shrink-0 rounded-lg bg-white/5 text-gray-400"
+              aria-label="Stop music"
+            >
+              ×
+            </button>
           </div>
         )}
 
-        <article
+        {musicUrl && (
+          <audio
+            key={musicUrl}
+            src={musicUrl}
+            autoPlay
+            loop={repeatMusic}
+            className="hidden"
+          />
+        )}
+                <article
           onTouchStart={e => setTouchStart(e.touches[0].clientX)}
           onTouchEnd={e => {
             if (touchStart === null) return;
@@ -339,51 +370,53 @@ export const ReadsView: React.FC<Props> = ({
 
             setTouchStart(null);
           }}
-          className="min-h-[65vh] rounded-2xl border border-[#342b3d] bg-[#17131d] p-6 shadow-xl"
+          className="min-h-[65vh] rounded-xl border border-[#342b3d] bg-[#17131d] shadow-xl overflow-hidden"
         >
-          <div className="text-[10px] text-orange-400 tracking-widest text-center mb-6">
+          <div className="text-[9px] text-orange-400 tracking-widest text-center py-3">
             STORYVOID READS
           </div>
-                    {page?.image_url && (
-            <div className="w-full mb-6">
+
+          {page?.image_url && (
+            <div className="w-full">
               <img
                 src={page.image_url}
                 alt={`Page ${page.page_number}`}
-                className="w-full max-h-[65vh] object-contain rounded-xl mx-auto"
-                loading="lazy"
+                className="block w-full h-auto max-w-full object-contain"
+                loading="eager"
               />
             </div>
           )}
 
           {page?.content?.trim() && (
-            <div
-              style={{ fontSize }}
-              className="text-gray-100 leading-[1.9] whitespace-pre-wrap"
-            >
-              {page.content}
+            <div className="px-4 py-5">
+              <div className="text-gray-100 text-lg leading-[1.8] whitespace-pre-wrap">
+                {page.content}
+              </div>
             </div>
           )}
 
-          <div className="text-center text-xs text-gray-500 mt-8">
-            Page {page?.page_number} / {pages.length}
+          <div className="text-center text-[10px] text-gray-500 py-4">
+            {page?.page_number} / {pages.length}
           </div>
         </article>
 
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center justify-center gap-5 py-1">
           <button
             disabled={pageIndex === 0}
             onClick={() => changePage(pageIndex - 1)}
-            className="flex-1 py-3 rounded-xl bg-[#211d29] disabled:opacity-40"
+            className="w-9 h-8 rounded-full bg-white/5 border border-white/10 text-gray-300 text-xl flex items-center justify-center disabled:opacity-20"
+            aria-label="Previous page"
           >
-            ← Previous
+            ‹
           </button>
 
           <button
             disabled={pageIndex === pages.length - 1}
             onClick={() => changePage(pageIndex + 1)}
-            className="flex-1 py-3 rounded-xl bg-orange-500 font-bold disabled:opacity-40"
+            className="w-9 h-8 rounded-full bg-white/5 border border-white/10 text-gray-300 text-xl flex items-center justify-center disabled:opacity-20"
+            aria-label="Next page"
           >
-            Next →
+            ›
           </button>
         </div>
       </section>
