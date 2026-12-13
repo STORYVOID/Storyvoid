@@ -461,10 +461,9 @@ export const BooksManagementTab: React.FC = () => {
       setLoading(false);
     }
   };
-
+                 
   return (
     <div className="space-y-4">
-
       {message && (
         <div className="bg-[#201a25] border border-orange-500/40 text-orange-400 p-3 rounded-xl text-xs">
           {message}
@@ -473,377 +472,138 @@ export const BooksManagementTab: React.FC = () => {
 
       {!selectedBook && (
         <>
-          <form
-            onSubmit={saveBook}
-            className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 space-y-3"
-          >
+          <form onSubmit={saveBook} className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 space-y-3">
             <h3 className="text-sm font-bold text-orange-400">
               📖 {bookId ? 'Edit Book' : 'Add New Book'}
             </h3>
-
-            <input
-              className={inputClass}
-              value={bookTitle}
-              onChange={e => setBookTitle(e.target.value)}
-              placeholder="Book title"
-              required
-            />
-
-            <select
-              className={inputClass}
-              value={genre}
-              onChange={e => setGenre(e.target.value)}
-            >
-              {[
-                'Fantasy', 'Romance', 'Crime', 'Thriller',
-                'Horror', 'Mystery', 'Action', 'Drama',
-                'Sci-Fi', 'Comedy'
-              ].map(item => (
+            <input className={inputClass} value={bookTitle} onChange={e => setBookTitle(e.target.value)} placeholder="Book title" required />
+            <select className={inputClass} value={genre} onChange={e => setGenre(e.target.value)}>
+              {['Fantasy','Romance','Crime','Thriller','Horror','Mystery','Action','Drama','Sci-Fi','Comedy'].map(item => (
                 <option key={item}>{item}</option>
               ))}
             </select>
-
-            <textarea
-              className={inputClass}
-              value={description}
-              onChange={e => setDescription(e.target.value)}
-              placeholder="Book description"
-              rows={4}
-            />
-
-            <input
-              className={inputClass}
-              value={coverUrl}
-              onChange={e => setCoverUrl(e.target.value)}
-              placeholder="Cover image URL (optional)"
-            />
-
+            <textarea className={inputClass} value={description} onChange={e => setDescription(e.target.value)} placeholder="Book description" rows={4} />
+            <input className={inputClass} value={coverUrl} onChange={e => setCoverUrl(e.target.value)} placeholder="Cover image URL (optional)" />
             <label className="block text-xs text-gray-400">
               Upload cover image
-              <input
-                ref={coverInputRef}
-                type="file"
-                accept="image/*"
-                onChange={e => setCoverFile(e.target.files?.[0] || null)}
-                className="block w-full mt-2 text-xs"
-              />
+              <input ref={coverInputRef} type="file" accept="image/*" onChange={e => setCoverFile(e.target.files?.[0] || null)} className="block w-full mt-2 text-xs" />
             </label>
-
-            {coverFile && (
-              <p className="text-xs text-orange-400">
-                Selected: {coverFile.name}
-              </p>
-            )}
-
-            <button
-              disabled={loading}
-              className="w-full bg-orange-500 text-white rounded-xl p-3 text-xs font-bold disabled:opacity-50"
-            >
+            {coverFile && <p className="text-xs text-orange-400">{coverFile.name}</p>}
+            <button disabled={loading} className="w-full bg-orange-500 text-white rounded-xl p-3 text-xs font-bold">
               {loading ? 'Saving...' : bookId ? 'Update Book' : 'Create Book'}
             </button>
-
             {bookId && (
-              <button
-                type="button"
-                onClick={resetBookForm}
-                className="w-full bg-gray-700 text-white rounded-xl p-3 text-xs"
-              >
+              <button type="button" onClick={resetBookForm} className="w-full bg-gray-700 text-white rounded-xl p-3 text-xs">
                 Cancel Edit
               </button>
             )}
           </form>
 
           <div className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 space-y-3">
-            <h3 className="text-sm font-bold text-orange-400">
-              📚 Your Books
-            </h3>
-
-            {loading && (
-              <p className="text-xs text-gray-400">Loading...</p>
-            )}
-
+            <h3 className="text-sm font-bold text-orange-400">📚 Your Books</h3>
+            {loading && <p className="text-xs text-gray-400">Loading...</p>}
             {books.map(book => (
-              <div
-                key={book.id}
-                className="bg-[#0f0d13] border border-gray-800 rounded-xl p-3 space-y-2"
-              >
+              <div key={book.id} className="bg-[#0f0d13] border border-gray-800 rounded-xl p-3 space-y-2">
                 <div className="flex gap-3">
-                  {book.cover_url && (
-                    <img
-                      src={book.cover_url}
-                      alt={book.title}
-                      className="w-16 h-20 object-cover rounded-lg"
-                    />
-                  )}
-
+                  {book.cover_url && <img src={book.cover_url} alt={book.title} className="w-16 h-20 object-cover rounded-lg" />}
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm text-white font-bold">
-                      {book.title}
-                    </p>
-                    <p className="text-xs text-gray-400">
-                      {book.genre}
-                    </p>
-                    <p className={`text-xs mt-1 ${
-                      book.is_published ? 'text-green-400' : 'text-yellow-400'
-                    }`}>
+                    <p className="text-sm text-white font-bold">{book.title}</p>
+                    <p className="text-xs text-gray-400">{book.genre}</p>
+                    <p className={`text-xs mt-1 ${book.is_published ? 'text-green-400' : 'text-yellow-400'}`}>
                       {book.is_published ? 'Published' : 'Draft'}
                     </p>
                   </div>
                 </div>
-
-                <button
-                  onClick={() => openBook(book)}
-                  className="w-full bg-orange-500 text-white rounded-lg p-2 text-xs font-bold"
-                >
+                <button onClick={() => openBook(book)} className="w-full bg-orange-500 text-white rounded-lg p-2 text-xs font-bold">
                   Manage Chapters & Music
                 </button>
-
                 <div className="grid grid-cols-3 gap-2">
-                  <button
-                    onClick={() => editBook(book)}
-                    className="bg-gray-700 text-white rounded-lg p-2 text-xs"
-                  >
-                    Edit
-                  </button>
-
-                  <button
-                    onClick={() => toggleBookPublish(book)}
-                    className="bg-gray-700 text-white rounded-lg p-2 text-xs"
-                  >
+                  <button onClick={() => editBook(book)} className="bg-gray-700 text-white rounded-lg p-2 text-xs">Edit</button>
+                  <button onClick={() => toggleBookPublish(book)} className="bg-gray-700 text-white rounded-lg p-2 text-xs">
                     {book.is_published ? 'Unpublish' : 'Publish'}
                   </button>
-
-                  <button
-                    onClick={() => deleteBook(book)}
-                    className="bg-red-900 text-white rounded-lg p-2 text-xs"
-                  >
-                    Delete
-                  </button>
+                  <button onClick={() => deleteBook(book)} className="bg-red-900 text-white rounded-lg p-2 text-xs">Delete</button>
                 </div>
               </div>
             ))}
-
-            {!books.length && !loading && (
-              <p className="text-xs text-gray-500">
-                Abhi koi book nahi hai.
-              </p>
-            )}
+            {!books.length && !loading && <p className="text-xs text-gray-500">Abhi koi book nahi hai.</p>}
           </div>
         </>
       )}
 
       {selectedBook && (
         <>
-          <button
-            onClick={() => {
-              setSelectedBook(null);
-              setSelectedChapter(null);
-            }}
-            className="text-orange-400 text-xs font-bold"
-          >
+          <button onClick={() => { setSelectedBook(null); setSelectedChapter(null); }} className="text-orange-400 text-xs font-bold">
             ← Back to Books
           </button>
 
           <div className="bg-[#16131c] p-4 rounded-2xl border border-gray-800">
-            <h3 className="text-sm font-bold text-orange-400">
-              📖 {selectedBook.title}
-            </h3>
-            <p className="text-xs text-gray-400 mt-1">
-              Chapter and page management
-            </p>
+            <h3 className="text-sm font-bold text-orange-400">📖 {selectedBook.title}</h3>
+            <p className="text-xs text-gray-400 mt-1">Chapter and page management</p>
           </div>
 
           {!selectedChapter && (
             <>
-              <form
-                onSubmit={saveChapter}
-                className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 space-y-3"
-              >
-                <h3 className="text-sm font-bold text-orange-400">
-                  {chapterId ? 'Edit Chapter' : 'Add Chapter'}
-                </h3>
-
-                <input
-                  className={inputClass}
-                  type="number"
-                  min="1"
-                  value={chapterNumber}
-                  onChange={e => setChapterNumber(e.target.value)}
-                  placeholder="Chapter number"
-                  required
-                />
-
-                <input
-                  className={inputClass}
-                  value={chapterTitle}
-                  onChange={e => setChapterTitle(e.target.value)}
-                  placeholder="Chapter title"
-                  required
-                />
-
-                <input
-                  className={inputClass}
-                  type="number"
-                  min="0"
-                  value={coinPrice}
-                  onChange={e => setCoinPrice(e.target.value)}
-                  placeholder="Coin price"
-                  required
-                />
-
-                <button
-                  disabled={loading}
-                  className="w-full bg-orange-500 text-white rounded-xl p-3 text-xs font-bold"
-                >
+              <form onSubmit={saveChapter} className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 space-y-3">
+                <h3 className="text-sm font-bold text-orange-400">{chapterId ? 'Edit Chapter' : 'Add Chapter'}</h3>
+                <input className={inputClass} type="number" min="1" value={chapterNumber} onChange={e => setChapterNumber(e.target.value)} placeholder="Chapter number" required />
+                <input className={inputClass} value={chapterTitle} onChange={e => setChapterTitle(e.target.value)} placeholder="Chapter title" required />
+                <input className={inputClass} type="number" min="0" value={coinPrice} onChange={e => setCoinPrice(e.target.value)} placeholder="Coin price" required />
+                <button disabled={loading} className="w-full bg-orange-500 text-white rounded-xl p-3 text-xs font-bold">
                   {chapterId ? 'Update Chapter' : 'Add Chapter'}
                 </button>
-
                 {chapterId && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setChapterId('');
-                      setChapterTitle('');
-                      setChapterNumber(String(chapters.length + 1));
-                      setCoinPrice('40');
-                    }}
-                    className="w-full bg-gray-700 text-white rounded-xl p-2 text-xs"
-                  >
+                  <button type="button" onClick={() => { setChapterId(''); setChapterTitle(''); setChapterNumber(String(chapters.length + 1)); setCoinPrice('40'); }} className="w-full bg-gray-700 text-white rounded-xl p-2 text-xs">
                     Cancel Edit
                   </button>
                 )}
               </form>
 
               <div className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 space-y-2">
-                <h3 className="text-sm font-bold text-orange-400">
-                  Chapters
-                </h3>
-
+                <h3 className="text-sm font-bold text-orange-400">Chapters</h3>
                 {chapters.map(chapter => (
-                  <div
-                    key={chapter.id}
-                    className="bg-[#0f0d13] rounded-xl p-3 space-y-2"
-                  >
-                    <button
-                      onClick={() => openChapter(chapter)}
-                      className="w-full text-left text-xs text-white font-bold"
-                    >
+                  <div key={chapter.id} className="bg-[#0f0d13] rounded-xl p-3 space-y-2">
+                    <button onClick={() => openChapter(chapter)} className="w-full text-left text-xs text-white font-bold">
                       Chapter {chapter.chapter_number}: {chapter.title}
-                      <span className="block text-orange-400 mt-1">
-                        {chapter.coin_price} coins
-                      </span>
+                      <span className="block text-orange-400 mt-1">{chapter.coin_price} coins</span>
                     </button>
-
                     <div className="grid grid-cols-3 gap-2">
-                      <button
-                        onClick={() => editChapter(chapter)}
-                        className="bg-gray-700 text-white rounded-lg p-2 text-xs"
-                      >
-                        Edit
-                      </button>
-
-                      <button
-                        onClick={() => toggleChapterPublish(chapter)}
-                        className="bg-gray-700 text-white rounded-lg p-2 text-xs"
-                      >
+                      <button onClick={() => editChapter(chapter)} className="bg-gray-700 text-white rounded-lg p-2 text-xs">Edit</button>
+                      <button onClick={() => toggleChapterPublish(chapter)} className="bg-gray-700 text-white rounded-lg p-2 text-xs">
                         {chapter.is_published ? 'Unpublish' : 'Publish'}
                       </button>
-
-                      <button
-                        onClick={() => deleteChapter(chapter)}
-                        className="bg-red-900 text-white rounded-lg p-2 text-xs"
-                      >
-                        Delete
-                      </button>
+                      <button onClick={() => deleteChapter(chapter)} className="bg-red-900 text-white rounded-lg p-2 text-xs">Delete</button>
                     </div>
                   </div>
                 ))}
-
-                {!chapters.length && (
-                  <p className="text-xs text-gray-500">
-                    Abhi koi chapter nahi hai.
-                  </p>
-                )}
+                {!chapters.length && <p className="text-xs text-gray-500">Abhi koi chapter nahi hai.</p>}
               </div>
             </>
           )}
 
           {selectedChapter && (
             <>
-              <button
-                onClick={() => setSelectedChapter(null)}
-                className="text-orange-400 text-xs font-bold"
-              >
+              <button onClick={() => setSelectedChapter(null)} className="text-orange-400 text-xs font-bold">
                 ← Back to Chapters
               </button>
-
-              <form
-                onSubmit={savePage}
-                className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 space-y-3"
-              >
-                <h3 className="text-sm font-bold text-orange-400">
-                  📝 Page Editor
-                </h3>
-
-                <input
-                  className={inputClass}
-                  type="number"
-                  min="1"
-                  value={pageNumber}
-                  onChange={e => setPageNumber(e.target.value)}
-                  placeholder="Page number"
-                  required
-                />
-
-                <textarea
-                  className={inputClass}
-                  rows={12}
-                  value={pageContent}
-                  onChange={e => setPageContent(e.target.value)}
-                  placeholder="Is page ka poora text yahan likho..."
-                  required
-                />
-
-                <button
-                  disabled={loading}
-                  className="w-full bg-orange-500 text-white rounded-xl p-3 text-xs font-bold"
-                >
-                  Save Page
-                </button>
+              <form onSubmit={savePage} className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 space-y-3">
+                <h3 className="text-sm font-bold text-orange-400">📝 Page Editor</h3>
+                <input className={inputClass} type="number" min="1" value={pageNumber} onChange={e => setPageNumber(e.target.value)} placeholder="Page number" required />
+                <textarea className={inputClass} rows={12} value={pageContent} onChange={e => setPageContent(e.target.value)} placeholder="Is page ka poora text yahan likho..." required />
+                <button disabled={loading} className="w-full bg-orange-500 text-white rounded-xl p-3 text-xs font-bold">Save Page</button>
               </form>
 
               <div className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 space-y-2">
-                <h3 className="text-sm font-bold text-orange-400">
-                  Saved Pages ({pages.length})
-                </h3>
-
+                <h3 className="text-sm font-bold text-orange-400">Saved Pages ({pages.length})</h3>
                 {pages.map(page => (
-                  <div
-                    key={page.id}
-                    className="bg-[#0f0d13] rounded-xl p-3 flex justify-between gap-2"
-                  >
+                  <div key={page.id} className="bg-[#0f0d13] rounded-xl p-3 flex justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="text-xs text-white font-bold">
-                        Page {page.page_number}
-                      </p>
-                      <p className="text-xs text-gray-500 line-clamp-2">
-                        {page.content}
-                      </p>
+                      <p className="text-xs text-white font-bold">Page {page.page_number}</p>
+                      <p className="text-xs text-gray-500 line-clamp-2">{page.content}</p>
                     </div>
-
                     <div className="flex gap-2 shrink-0">
-                      <button
-                        onClick={() => editPage(page)}
-                        className="text-orange-400 text-xs"
-                      >
-                        Edit
-                      </button>
-                      <button
-                        onClick={() => deletePage(page)}
-                        className="text-red-400 text-xs"
-                      >
-                        Delete
-                      </button>
+                      <button onClick={() => editPage(page)} className="text-orange-400 text-xs">Edit</button>
+                      <button onClick={() => deletePage(page)} className="text-red-400 text-xs">Delete</button>
                     </div>
                   </div>
                 ))}
@@ -853,72 +613,21 @@ export const BooksManagementTab: React.FC = () => {
 
           {!selectedChapter && (
             <div className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 space-y-3">
-              <h3 className="text-sm font-bold text-orange-400">
-                🎵 Book Background Music
-              </h3>
-
-              <p className="text-xs text-gray-500">
-                Exactly 3 music slots. URL paste karo ya audio file upload karo.
-              </p>
-
+              <h3 className="text-sm font-bold text-orange-400">🎵 Book Background Music</h3>
+              <p className="text-xs text-gray-500">Exactly 3 music slots. URL paste karo ya audio file upload karo.</p>
               {musicSlots.map((slot, index) => (
-                <div
-                  key={slot}
-                  className="bg-[#0f0d13] border border-gray-800 rounded-xl p-3 space-y-2"
-                >
-                  <p className="text-xs text-white font-bold">
-                    {index + 1}. {slot}
-                  </p>
-
-                  <input
-                    className={inputClass}
-                    value={musicUrls[index]}
-                    onChange={e => {
-                      const next = [...musicUrls];
-                      next[index] = e.target.value;
-                      setMusicUrls(next);
-                    }}
-                    placeholder="Audio URL"
-                  />
-
-                  <input
-                    type="file"
-                    accept="audio/*"
-                    onChange={e => {
-                      const next = [...musicFiles];
-                      next[index] = e.target.files?.[0] || null;
-                      setMusicFiles(next);
-                    }}
-                    className="w-full text-xs text-gray-400"
-                  />
-
-                  {musicFiles[index] && (
-                    <p className="text-xs text-orange-400">
-                      {musicFiles[index]?.name}
-                    </p>
-                  )}
-
+                <div key={slot} className="bg-[#0f0d13] border border-gray-800 rounded-xl p-3 space-y-2">
+                  <p className="text-xs text-white font-bold">{index + 1}. {slot}</p>
+                  <input className={inputClass} value={musicUrls[index]} onChange={e => { const next = [...musicUrls]; next[index] = e.target.value; setMusicUrls(next); }} placeholder="Audio URL" />
+                  <input type="file" accept="audio/*" onChange={e => { const next = [...musicFiles]; next[index] = e.target.files?.[0] || null; setMusicFiles(next); }} className="w-full text-xs text-gray-400" />
+                  {musicFiles[index] && <p className="text-xs text-orange-400">{musicFiles[index]?.name}</p>}
                   <label className="flex items-center gap-2 text-xs text-gray-300">
-                    <input
-                      type="checkbox"
-                      checked={musicActive[index]}
-                      onChange={e => {
-                        const next = [...musicActive];
-                        next[index] = e.target.checked;
-                        setMusicActive(next);
-                      }}
-                      className="accent-orange-500"
-                    />
+                    <input type="checkbox" checked={musicActive[index]} onChange={e => { const next = [...musicActive]; next[index] = e.target.checked; setMusicActive(next); }} className="accent-orange-500" />
                     Enable this music
                   </label>
                 </div>
               ))}
-
-              <button
-                onClick={saveMusic}
-                disabled={loading}
-                className="w-full bg-orange-500 text-white rounded-xl p-3 text-xs font-bold"
-              >
+              <button onClick={saveMusic} disabled={loading} className="w-full bg-orange-500 text-white rounded-xl p-3 text-xs font-bold">
                 {loading ? 'Saving...' : 'Save All 3 Music Slots'}
               </button>
             </div>
@@ -930,4 +639,4 @@ export const BooksManagementTab: React.FC = () => {
 };
 
 export default BooksManagementTab;
-                                            
+                
