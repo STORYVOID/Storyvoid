@@ -3,10 +3,11 @@ import React, { useState } from 'react';
 
 import { AddEpisodeTab } from './components/admin/AddEpisodeTab';
 import { NewStoryTab } from './components/admin/NewStoryTab';
+import { VideoManagementTab } from './components/admin/VideoManagementTab';
+import { BooksManagementTab } from './components/admin/BooksManagementTab';
 import { AdminUsersTab } from './components/AdminUsersTab';
 import { AdminManageTab } from './components/AdminManageTab';
 import { AdminLaunchAdsTab } from './components/AdminLaunchAdsTab';
-import { VideoManagementTab } from './components/admin/VideoManagementTab';
 
 interface AdminPanelProps {
   stories: any[];
@@ -18,6 +19,7 @@ type AdminTab =
   | 'episode'
   | 'story'
   | 'video'
+  | 'reads'
   | 'banner'
   | 'promo'
   | 'launch'
@@ -68,16 +70,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const handleSaveBanner = (e: React.FormEvent) => {
     e.preventDefault();
 
-    localStorage.setItem(
-      'storyvoid_featured_title',
-      featuredTitle
-    );
-
-    localStorage.setItem(
-      'storyvoid_custom_banner_image',
-      customBannerImg
-    );
-
+    localStorage.setItem('storyvoid_featured_title', featuredTitle);
+    localStorage.setItem('storyvoid_custom_banner_image', customBannerImg);
     localStorage.setItem(
       'storyvoid_featured_enabled',
       String(isFeaturedEnabled)
@@ -90,21 +84,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const handleSavePromoBanner = (e: React.FormEvent) => {
     e.preventDefault();
 
-    localStorage.setItem(
-      'storyvoid_promo_title',
-      promoTitle
-    );
-
-    localStorage.setItem(
-      'storyvoid_promo_media',
-      promoMediaUrl
-    );
-
-    localStorage.setItem(
-      'storyvoid_promo_link',
-      promoLink
-    );
-
+    localStorage.setItem('storyvoid_promo_title', promoTitle);
+    localStorage.setItem('storyvoid_promo_media', promoMediaUrl);
+    localStorage.setItem('storyvoid_promo_link', promoLink);
     localStorage.setItem(
       'storyvoid_promo_enabled',
       String(isPromoEnabled)
@@ -120,7 +102,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         ? 'bg-orange-500 text-white shadow-md'
         : 'bg-[#16131c] text-gray-400 border border-gray-800'
     }`;
-  
+
   return (
     <div className="space-y-4 max-w-xl mx-auto px-3 pb-12">
 
@@ -131,7 +113,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         </h2>
 
         <p className="text-[10px] text-gray-400 mt-0.5">
-          Manage your audio series, video series, featured banners & users
+          Manage your audio series, video series, books, featured banners & users
         </p>
       </div>
 
@@ -157,6 +139,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           className={tabClass('video')}
         >
           🎬 Video
+        </button>
+
+        <button
+          onClick={() => setActiveAdminTab('reads')}
+          className={tabClass('reads')}
+        >
+          📚 Books
         </button>
 
         <button
@@ -218,13 +207,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         <VideoManagementTab />
       )}
 
+      {/* BOOK MANAGEMENT */}
+      {activeAdminTab === 'reads' && (
+        <BooksManagementTab />
+      )}
+      
       {/* FEATURED BANNER */}
       {activeAdminTab === 'banner' && (
         <form
           onSubmit={handleSaveBanner}
           className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 space-y-3 shadow-lg"
         >
-
           <div className="flex justify-between items-center">
             <h3 className="text-xs font-bold text-orange-400 uppercase tracking-wide">
               ⭐ Set Home Featured / Trending Banner
@@ -286,7 +279,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           </button>
         </form>
       )}
-        
+
       {/* PROMO ADS */}
       {activeAdminTab === 'promo' && (
         <form
@@ -369,3 +362,4 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 };
 
 export default AdminPanel;
+          
