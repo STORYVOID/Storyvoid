@@ -1,0 +1,540 @@
+
+import React, { useEffect, useState } from 'react';
+import { supabase } from '../supabaseClient';
+
+type Book = {
+  id: string;
+  title: string;
+  genre: string;
+  description: string;
+  cover_url: string;
+};
+
+type Chapter = {
+  id: string;
+  book_id: string;
+  chapter_number: number;
+  title: string;
+  coin_price: number;
+};
+
+type Page = {
+  id: string;
+  page_number: number;
+  content: string;
+};
+
+type Music = {
+  id: string;
+  slot_number: number;
+  title: string;
+  audio_url: string;
+};
+
+interface Props {
+  userId: string;
+  coins: number;
+  onCoinsChanged: (balance: number) => void;
+  onOpenCoinStore: () => void;
+  isAdmin: boolean;
+}
+
+export const ReadsView: React.FC<Props> = ({
+  userId,
+  coins,
+  onCoinsChanged,
+  onOpenCoinStore,
+  isAdmin
+}) => {
+  const [books, setBooks] = useState<Book[]>([]);
+  const [chapters, setChapters] = useState<Chapter[]>([]);
+  const [pages, setPages] = useState<Page[]>([]);
+  const [music, setMusic] = useState<Music[]>([]);
+
+  const [selectedBook, setSelectedBook] = useState<Book | null>(null);
+  const [selectedChapter, setSelectedChapter] = useState<Chapter | null>(null);
+
+  const [pageIndex, setPageIndex] = useState(0);
+  const [fontSize, setFontSize] = useState(18);
+  const [musicUrl, setMusicUrl] = useState('');
+  const [musicTitle, setMusicTitle] = useState('');
+  const [isMusicPlaying, setIsMusicPlaying] = useState(false);
+
+  const [unlocked, setUnlocked] = useState<Record<string, boolean>>({});
+  const [loading, setLoading] = useState(true);
+  const [message, setMessage] = useState('');
+  const [touchStart, setTouchStart] = useState<number | null>(null);
+
+  const loadBooks = async () => {
+    setLoading(true);
+
+    const { data, error } = await supabase
+      .from('books')
+      .select('*')
+      .eq('is_published', true)
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      setMessage(error.message);
+    } else {
+      setBooks((data || []) as Book[]);
+    }
+
+    setLoading(false);
+  };
+
+  useEffect(() => {
+    loadBooks();
+  }, []);
+
+  const openBook = async (book: Book) => {
+    setSelectedBook(book);
+    setSelectedChapter(null);
+    setMessage('');
+
+    const [chapterResult, unlockResult, musicResult] = await Promise.all([
+      supabase
+        .from('book_chapters')
+        .select('id,book_id,chapter_number,title,coin_price')
+        .eq('book_id', book.id)
+        .eq('is_published', true)
+        .order('chapter_number'),
+
+      supabase
+        .from('book_unlocks')
+        .select('chapter_id')
+        .eq('user_id', userId),
+
+      supabase
+        .from('book_music')
+        .select('id,slot_number,title,audio_url')
+        .eq('book_id', book.id)
+        .eq('is_active', true)
+        .order('slot_number')
+    ]);
+
+    if (chapterResult.error) {
+      setMessage(chapterResult.error.message);
+      return;
+    }
+
+    setChapters((chapterResult.data || []) as Chapter[]);
+
+    const unlockMap: Record<string, boolean> = {};
+
+    (unlockResult.data || []).forEach((item: any) => {
+      unlockMap[item.chapter_id] = true;
+    });
+
+    setUnlocked(unlockMap);
+    setMusic((musicResult.data || []) as Music[]);
+  };
+
+  const openChapter = async (chapter: Chapter) => {
+    setMessage('');
+
+    if (chapter.coin_price > 0 && !unlocked[chapter.id]) {
+      const { data, error } = await supabase.rpc(
+        'unlock_book_chapter',
+        { p_chapter_id: chapter.id }
+      );
+
+      if (error) {
+        setMessage(error.message);
+        return;
+      }
+
+      const result = Array.isArray(data) ? data[0] : data;
+
+      if (result?.message === 'insufficient_coins') {
+        setMessage('Coins kam hain. Coin Store se coins le lo.');
+        return;
+      }
+
+      if (
+        result?.message !== 'unlocked' &&
+        result?.message !== 'already_unlocked'
+      ) {
+        setMessage(result?.message || 'Chapter unlock nahi ho paya.');
+        return;
+      }
+
+      if (typeof result.balance === 'number') {
+        onCoinsChanged(result.balance);
+      }
+
+      setUnlocked(prev => ({
+        ...prev,
+        [chapter.id]: true
+      }));
+    }
+
+    const { data, error } = await supabase
+      .from('book_pages')
+      .select('id,page_number,content')
+      .eq('chapter_id', chapter.id)
+      .order('page_number');
+
+    if (error) {
+      setMessage(error.message);
+      return;
+    }
+
+    if (!data || data.length === 0) {
+      setMessage('Is chapter ke pages abhi add nahi hue hain.');
+      return;
+    }
+
+    setSelectedChapter(chapter);
+    setPages(data as Page[]);
+
+    const { data: progress } = await supabase
+      .from('book_reading_progress')
+      .select('chapter_id,page_number')
+      .eq('user_id', userId)
+      .eq('book_id', chapter.book_id)
+      .maybeSingle();
+
+    const savedPage =
+      progress?.chapter_id === chapter.id
+        ? progress.page_number
+        : 1;
+
+    const savedIndex = data.findIndex(
+      (page: any) => page.page_number === savedPage
+    );
+
+    setPageIndex(savedIndex >= 0 ? savedIndex : 0);
+  };
+
+  const saveProgress = async (index: number) => {
+    if (!selectedBook || !selectedChapter || !pages[index]) {
+      return;
+    }
+
+    const { error } = await supabase
+      .from('book_reading_progress')
+      .upsert({
+        user_id: userId,
+        book_id: selectedBook.id,
+        chapter_id: selectedChapter.id,
+        page_number: pages[index].page_number,
+        updated_at: new Date().toISOString()
+      }, {
+        onConflict: 'user_id,book_id'
+      });
+
+    if (error) {
+      console.error('Reading progress error:', error);
+    }
+  };
+
+  const changePage = (next: number) => {
+    const bounded = Math.max(
+      0,
+      Math.min(pages.length - 1, next)
+    );
+
+    setPageIndex(bounded);
+    saveProgress(bounded);
+  };
+
+  const selectMusic = (item: Music) => {
+    setMusicUrl(item.audio_url);
+    setMusicTitle(item.title);
+    setIsMusicPlaying(true);
+  };
+
+  const stopMusic = () => {
+    setMusicUrl('');
+    setMusicTitle('');
+    setIsMusicPlaying(false);
+  };
+
+  // PAGE READER
+  if (selectedChapter) {
+    const page = pages[pageIndex];
+
+    return (
+      <section className="max-w-xl mx-auto space-y-3">
+
+        <div className="flex items-center justify-between gap-2">
+          <button
+            onClick={() => setSelectedChapter(null)}
+            className="text-orange-400 text-sm font-bold"
+          >
+            ← Chapters
+          </button>
+
+          <span className="text-xs text-gray-400">
+            {selectedChapter.title}
+          </span>
+
+          <button
+            onClick={() => setFontSize(v => Math.max(14, v - 1))}
+            className="px-2 py-1 bg-[#211d29] rounded"
+          >
+            A−
+          </button>
+
+          <button
+            onClick={() => setFontSize(v => Math.min(26, v + 1))}
+            className="px-2 py-1 bg-[#211d29] rounded"
+          >
+            A+
+          </button>
+        </div>
+
+        {music.length > 0 && (
+          <div className="bg-[#17131d] border border-[#302b39] rounded-xl p-3 space-y-2">
+            <p className="text-xs font-bold text-orange-400">
+              🎵 Reading Music
+            </p>
+
+            <div className="flex flex-wrap gap-2">
+              {music.map(item => (
+                <button
+                  key={item.id}
+                  onClick={() => selectMusic(item)}
+                  className="text-xs px-3 py-2 rounded-lg bg-[#272130]"
+                >
+                  {item.title}
+                </button>
+              ))}
+
+              <button
+                onClick={stopMusic}
+                className="text-xs px-3 py-2 rounded-lg bg-red-900/40 text-red-300"
+              >
+                Stop
+              </button>
+            </div>
+
+            {musicTitle && (
+              <p className="text-[10px] text-gray-400">
+                Selected: {musicTitle}
+              </p>
+            )}
+
+            {musicUrl && (
+              <audio
+                key={musicUrl}
+                src={musicUrl}
+                controls
+                autoPlay={isMusicPlaying}
+                loop
+                className="w-full h-9"
+              />
+            )}
+          </div>
+        )}
+
+        <article
+          onTouchStart={e =>
+            setTouchStart(e.touches[0].clientX)
+          }
+          onTouchEnd={e => {
+            if (touchStart === null) return;
+
+            const delta =
+              e.changedTouches[0].clientX - touchStart;
+
+            if (Math.abs(delta) > 45) {
+              changePage(pageIndex + (delta < 0 ? 1 : -1));
+            }
+
+            setTouchStart(null);
+          }}
+          className="min-h-[65vh] rounded-2xl border border-[#342b3d] bg-[#17131d] p-6 shadow-xl"
+        >
+          <div className="text-[10px] text-orange-400 tracking-widest text-center mb-6">
+            STORYVOID READS
+          </div>
+
+          <div
+            style={{ fontSize }}
+            className="text-gray-100 leading-[1.9] whitespace-pre-wrap"
+          >
+            {page?.content}
+          </div>
+
+          <div className="text-center text-xs text-gray-500 mt-8">
+            Page {page?.page_number} / {pages.length}
+          </div>
+        </article>
+
+        <div className="flex items-center justify-between gap-3">
+          <button
+            disabled={pageIndex === 0}
+            onClick={() => changePage(pageIndex - 1)}
+            className="flex-1 py-3 rounded-xl bg-[#211d29] disabled:opacity-40"
+          >
+            ← Previous
+          </button>
+
+          <button
+            disabled={pageIndex === pages.length - 1}
+            onClick={() => changePage(pageIndex + 1)}
+            className="flex-1 py-3 rounded-xl bg-orange-500 font-bold disabled:opacity-40"
+          >
+            Next →
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  // BOOK DETAILS
+  if (selectedBook) {
+    return (
+      <section className="max-w-xl mx-auto space-y-4">
+
+        <button
+          onClick={() => setSelectedBook(null)}
+          className="text-orange-400 text-sm font-bold"
+        >
+          ← All Books
+        </button>
+
+        <div className="flex gap-4 bg-[#17131d] border border-[#302b39] rounded-2xl p-3">
+          {selectedBook.cover_url && (
+            <img
+              src={selectedBook.cover_url}
+              alt=""
+              className="w-28 h-40 object-cover rounded-xl"
+            />
+          )}
+
+          <div className="min-w-0">
+            <h2 className="font-black text-lg">
+              {selectedBook.title}
+            </h2>
+
+            <p className="text-xs text-orange-400 mt-1">
+              {selectedBook.genre}
+            </p>
+
+            <p className="text-xs text-gray-400 mt-3">
+              {selectedBook.description}
+            </p>
+          </div>
+        </div>
+
+        <h3 className="font-bold">Chapters</h3>
+
+        {chapters.map(ch => (
+          <button
+            key={ch.id}
+            onClick={() => openChapter(ch)}
+            className="w-full flex items-center justify-between p-4 rounded-xl bg-[#17131d] border border-[#302b39] text-left"
+          >
+            <span>
+              <b>Chapter {ch.chapter_number}</b>
+              <span className="block text-xs text-gray-400">
+                {ch.title}
+              </span>
+            </span>
+
+            <span className="text-orange-400 text-sm font-bold">
+              {unlocked[ch.id] || ch.coin_price === 0
+                ? 'Read →'
+                : `🔒 ${ch.coin_price} Coins`}
+            </span>
+          </button>
+        ))}
+
+        {message && (
+          <div className="text-sm text-orange-300">
+            {message}
+
+            {message.includes('Coins kam') && (
+              <button
+                onClick={onOpenCoinStore}
+                className="underline ml-2"
+              >
+                Open Coin Store
+              </button>
+            )}
+          </div>
+        )}
+      </section>
+    );
+  }
+
+  // BOOK CATALOG
+  return (
+    <section className="max-w-3xl mx-auto space-y-4">
+
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-black">
+            STORYVOID <span className="text-orange-500">READS</span>
+          </h1>
+
+          <p className="text-xs text-gray-400">
+            Stories you can read, one page at a time.
+          </p>
+        </div>
+
+        <span className="text-orange-400 text-sm font-bold">
+          🪙 {coins}
+        </span>
+      </div>
+
+      {loading ? (
+        <p className="text-center text-gray-400 py-12">
+          Loading books...
+        </p>
+      ) : books.length === 0 ? (
+        <div className="text-center py-16 bg-[#17131d] rounded-2xl border border-[#302b39]">
+          <div className="text-4xl mb-3">📖</div>
+
+          <p className="font-bold">Books coming soon</p>
+
+          <p className="text-xs text-gray-500 mt-1">
+            {isAdmin
+              ? 'Publish your first book from Admin → Books.'
+              : 'New books will appear here soon.'}
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 gap-3">
+          {books.map(book => (
+            <button
+              key={book.id}
+              onClick={() => openBook(book)}
+              className="text-left bg-[#17131d] rounded-2xl overflow-hidden border border-[#302b39]"
+            >
+              {book.cover_url ? (
+                <img
+                  src={book.cover_url}
+                  alt=""
+                  className="w-full aspect-[3/4] object-cover"
+                />
+              ) : (
+                <div className="w-full aspect-[3/4] bg-[#241c2d] flex items-center justify-center text-5xl">
+                  📕
+                </div>
+              )}
+
+              <div className="p-3">
+                <p className="font-bold text-sm line-clamp-2">
+                  {book.title}
+                </p>
+
+                <p className="text-[10px] text-orange-400 mt-1">
+                  {book.genre}
+                </p>
+              </div>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {message && (
+        <p className="text-sm text-red-400">{message}</p>
+      )}
+    </section>
+  );
+};
+  
