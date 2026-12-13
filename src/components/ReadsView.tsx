@@ -55,8 +55,10 @@ export const ReadsView: React.FC<Props> = ({
   const [selectedChapter, setSelectedChapter] = useState<Chapter | null>(null);
 
   const [pageIndex, setPageIndex] = useState(0);
+  const [flipDirection, setFlipDirection] = useState<'next' | 'prev'>('next');
+  const [isFlipping, setIsFlipping] = useState(false);
+
   const [musicUrl, setMusicUrl] = useState('');
-  const [musicTitle, setMusicTitle] = useState('');
   const [selectedMusicId, setSelectedMusicId] = useState('');
   const [repeatMusic, setRepeatMusic] = useState(true);
 
@@ -121,7 +123,6 @@ export const ReadsView: React.FC<Props> = ({
     setChapters((chapterResult.data || []) as Chapter[]);
 
     const unlockMap: Record<string, boolean> = {};
-
     (unlockResult.data || []).forEach((item: any) => {
       unlockMap[item.chapter_id] = true;
     });
@@ -187,6 +188,7 @@ export const ReadsView: React.FC<Props> = ({
 
     setSelectedChapter(chapter);
     setPages(data as Page[]);
+    setIsFlipping(false);
 
     const { data: progress } = await supabase
       .from('book_reading_progress')
@@ -208,9 +210,7 @@ export const ReadsView: React.FC<Props> = ({
   };
 
   const saveProgress = async (index: number) => {
-    if (!selectedBook || !selectedChapter || !pages[index]) {
-      return;
-    }
+    if (!selectedBook || !selectedChapter || !pages[index]) return;
 
     const { error } = await supabase
       .from('book_reading_progress')
@@ -224,21 +224,31 @@ export const ReadsView: React.FC<Props> = ({
         onConflict: 'user_id,book_id'
       });
 
-    if (error) {
-      console.error('Reading progress error:', error);
-    }
+    if (error) console.error('Reading progress error:', error);
   };
 
-  const changePage = (next: number) => {
-    const bounded = Math.max(0, Math.min(pages.length - 1, next));
-    setPageIndex(bounded);
-    saveProgress(bounded);
+  const flipPage = (direction: 'next' | 'prev') => {
+    if (isFlipping) return;
+
+    const nextIndex = direction === 'next'
+      ? pageIndex + 1
+      : pageIndex - 1;
+
+    if (nextIndex < 0 || nextIndex >= pages.length) return;
+
+    setFlipDirection(direction);
+    setIsFlipping(true);
+
+    window.setTimeout(() => {
+      setPageIndex(nextIndex);
+      saveProgress(nextIndex);
+      setIsFlipping(false);
+    }, 520);
   };
 
   const selectMusic = (item: Music) => {
     setSelectedMusicId(item.id);
     setMusicUrl(item.audio_url);
-    setMusicTitle(item.title);
   };
 
   const changeMusic = (direction: number) => {
@@ -257,20 +267,152 @@ export const ReadsView: React.FC<Props> = ({
 
   const stopMusic = () => {
     setMusicUrl('');
-    setMusicTitle('');
     setSelectedMusicId('');
   };
 
-  const currentMusicIndex = music.findIndex(
-    item => item.id === selectedMusicId
+  const renderPageContent = (page?: Page) => (
+    <div className="sv-book-page-content">
+      {page?.image_url && (
+        <img
+          src={page.image_url}
+          alt={`Page ${page.page_number}`}
+          className="sv-book-page-image"
+          draggable={false}
+        />
+      )}
+
+      {page?.content?.trim() && (
+        <div className="sv-book-page-text">
+          {page.content}
+        </div>
+      )}
+
+      <div className="sv-book-page-number">
+        {page?.page_number}
+      </div>
+    </div>
   );
 
   // PAGE READER
   if (selectedChapter) {
     const page = pages[pageIndex];
 
+    const behindIndex = flipDirection === 'next'
+      ? pageIndex + 1
+      : pageIndex - 1;
+
+    const behindPage = pages[behindIndex];
+
     return (
       <section className="max-w-2xl mx-auto space-y-2">
+
+        <style>{`
+          .sv-book-stage {
+            position: relative;
+            width: 100%;
+            perspective: 1600px;
+            transform-style: preserve-3d;
+          }
+
+          .sv-book-sheet {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 3 / 4;
+            max-height: 76vh;
+            min-height: 420px;
+            overflow: hidden;
+            border-radius: 5px 14px 14px 5px;
+            background: #17131d;
+            border: 1px solid rgba(255,255,255,.12);
+            box-shadow: 0 12px 35px rgba(0,0,0,.35);
+          }
+
+          .sv-book-under {
+            position: absolute;
+            inset: 0;
+            z-index: 1;
+          }
+
+          .sv-book-front {
+            position: absolute;
+            inset: 0;
+            z-index: 2;
+            background: #17131d;
+            transform-style: preserve-3d;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+          }
+
+          .sv-book-front.sv-flip-next {
+            transform-origin: left center;
+            animation: svFlipNext .52s ease-in forwards;
+          }
+
+          .sv-book-front.sv-flip-prev {
+            transform-origin: right center;
+            animation: svFlipPrev .52s ease-in forwards;
+          }
+
+          @keyframes svFlipNext {
+            0% { transform: rotateY(0deg); }
+            100% { transform: rotateY(-180deg); }
+          }
+
+          @keyframes svFlipPrev {
+            0% { transform: rotateY(0deg); }
+            100% { transform: rotateY(180deg); }
+          }
+
+          .sv-book-page-content {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: auto;
+            padding: 10px;
+            background: #17131d;
+          }
+
+          .sv-book-page-image {
+            display: block;
+            width: 100%;
+            height: 100%;
+            min-height: 0;
+            flex: 1;
+            object-fit: contain;
+            object-position: center;
+            user-select: none;
+          }
+
+          .sv-book-page-text {
+            width: 100%;
+            color: #f3f0f6;
+            font-size: 16px;
+            line-height: 1.8;
+            white-space: pre-wrap;
+            padding: 12px 8px;
+          }
+
+          .sv-book-page-number {
+            flex-shrink: 0;
+            color: #8b8295;
+            font-size: 10px;
+            padding: 5px;
+          }
+
+          @media (max-width: 480px) {
+            .sv-book-sheet {
+              min-height: 0;
+              max-height: 74vh;
+              aspect-ratio: 3 / 4;
+            }
+            .sv-book-page-content {
+              padding: 6px;
+            }
+          }
+        `}</style>
 
         <div className="flex items-center justify-between px-1 py-1">
           <button
@@ -311,7 +453,6 @@ export const ReadsView: React.FC<Props> = ({
               onClick={() => changeMusic(-1)}
               disabled={music.length < 2}
               className="w-7 h-7 shrink-0 rounded-lg bg-white/5 text-gray-300 disabled:opacity-30"
-              aria-label="Previous music"
             >
               ‹
             </button>
@@ -320,7 +461,6 @@ export const ReadsView: React.FC<Props> = ({
               onClick={() => changeMusic(1)}
               disabled={music.length < 2}
               className="w-7 h-7 shrink-0 rounded-lg bg-white/5 text-gray-300 disabled:opacity-30"
-              aria-label="Next music"
             >
               ›
             </button>
@@ -332,7 +472,6 @@ export const ReadsView: React.FC<Props> = ({
                   ? 'bg-orange-500/20 text-orange-400'
                   : 'bg-white/5 text-gray-400'
               }`}
-              aria-label="Toggle repeat"
               title="Repeat"
             >
               ↻
@@ -341,7 +480,6 @@ export const ReadsView: React.FC<Props> = ({
             <button
               onClick={stopMusic}
               className="w-7 h-7 shrink-0 rounded-lg bg-white/5 text-gray-400"
-              aria-label="Stop music"
             >
               ×
             </button>
@@ -357,7 +495,9 @@ export const ReadsView: React.FC<Props> = ({
             className="hidden"
           />
         )}
-                <article
+
+        <div
+          className="sv-book-stage"
           onTouchStart={e => setTouchStart(e.touches[0].clientX)}
           onTouchEnd={e => {
             if (touchStart === null) return;
@@ -365,45 +505,37 @@ export const ReadsView: React.FC<Props> = ({
             const delta = e.changedTouches[0].clientX - touchStart;
 
             if (Math.abs(delta) > 45) {
-              changePage(pageIndex + (delta < 0 ? 1 : -1));
+              flipPage(delta < 0 ? 'next' : 'prev');
             }
 
             setTouchStart(null);
           }}
-          className="min-h-[65vh] rounded-xl border border-[#342b3d] bg-[#17131d] shadow-xl overflow-hidden"
         >
-          <div className="text-[9px] text-orange-400 tracking-widest text-center py-3">
-            STORYVOID READS
-          </div>
+          <div className="sv-book-sheet">
 
-          {page?.image_url && (
-            <div className="w-full">
-              <img
-                src={page.image_url}
-                alt={`Page ${page.page_number}`}
-                className="block w-full h-auto max-w-full object-contain"
-                loading="eager"
-              />
+            <div className="sv-book-under">
+              {renderPageContent(isFlipping ? behindPage : page)}
             </div>
-          )}
 
-          {page?.content?.trim() && (
-            <div className="px-4 py-5">
-              <div className="text-gray-100 text-lg leading-[1.8] whitespace-pre-wrap">
-                {page.content}
-              </div>
+            <div
+              key={`${page?.id}-${isFlipping ? 'turning' : 'static'}`}
+              className={`sv-book-front ${
+                isFlipping
+                  ? flipDirection === 'next'
+                    ? 'sv-flip-next'
+                    : 'sv-flip-prev'
+                  : ''
+              }`}
+            >
+              {renderPageContent(page)}
             </div>
-          )}
 
-          <div className="text-center text-[10px] text-gray-500 py-4">
-            {page?.page_number} / {pages.length}
           </div>
-        </article>
-
-        <div className="flex items-center justify-center gap-5 py-1">
+        </div>
+                <div className="flex items-center justify-center gap-5 py-1">
           <button
-            disabled={pageIndex === 0}
-            onClick={() => changePage(pageIndex - 1)}
+            disabled={pageIndex === 0 || isFlipping}
+            onClick={() => flipPage('prev')}
             className="w-9 h-8 rounded-full bg-white/5 border border-white/10 text-gray-300 text-xl flex items-center justify-center disabled:opacity-20"
             aria-label="Previous page"
           >
@@ -411,8 +543,8 @@ export const ReadsView: React.FC<Props> = ({
           </button>
 
           <button
-            disabled={pageIndex === pages.length - 1}
-            onClick={() => changePage(pageIndex + 1)}
+            disabled={pageIndex === pages.length - 1 || isFlipping}
+            onClick={() => flipPage('next')}
             className="w-9 h-8 rounded-full bg-white/5 border border-white/10 text-gray-300 text-xl flex items-center justify-center disabled:opacity-20"
             aria-label="Next page"
           >
