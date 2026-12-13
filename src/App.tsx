@@ -297,4 +297,361 @@ export default function App() {
       claimLockRef.current = false;
     }
   };
-               
+    
+  // AUTH INITIALIZATION
+  useEffect(() => {
+    const timer = setTimeout(() => setShowSplash(false), 2500);
+
+    fetchStories();
+
+    const { data: authListener } = supabase.auth.onAuthStateChange((_, session) => {
+      setTimeout(() => applyAuthUser(session?.user || null), 0);
+    });
+
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      applyAuthUser(session?.user || null);
+      setAuthReady(true);
+    });
+
+    return () => {
+      clearTimeout(timer);
+      authListener.subscription.unsubscribe();
+    };
+  }, []);
+
+  // SHOW PROMOTIONS ONCE AFTER SPLASH
+  useEffect(() => {
+    if (
+      !showSplash &&
+      authReady &&
+      !launchPromoShownRef.current
+    ) {
+      launchPromoShownRef.current = true;
+      setShowLaunchPromos(true);
+    }
+  }, [showSplash, authReady]);
+
+  // LOGIN
+  const handleLogin = async () => {
+    const { data: { session } } = await supabase.auth.getSession();
+
+    if (session?.user) {
+      await applyAuthUser(session.user);
+      showMessage('Welcome', 'Logged in successfully!', true);
+    }
+  };
+
+  // LOGOUT
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    await applyAuthUser(null);
+    setActiveTab('home');
+  };
+
+  // EPISODE UNLOCK SYSTEM
+  const handleUnlockEpisode = async (episodeId: string, price: number): Promise<boolean> => {
+    if (!isLoggedIn) {
+      showMessage('Login Required', 'Please login to unlock episodes.');
+      return false;
+    }
+
+    if (unlockedEpisodes[episodeId]) return true;
+
+    try {
+      const { data, error } = await supabase.rpc('unlock_episode_with_coins', {
+        p_episode_id: episodeId
+      });
+
+      if (error) throw error;
+
+      const res = Array.isArray(data) ? data[0] : data;
+
+      if (res?.balance !== undefined) {
+        setCoins(Number(res.balance));
+      }
+
+      if (res?.message === 'unlocked' || res?.message === 'already_unlocked') {
+        setUnlockedEpisodes(prev => ({
+          ...prev,
+          [episodeId]: true
+        }));
+
+        if (res.message === 'unlocked') {
+          showMessage('Unlocked!', `Episode unlocked for ${price} coins.`, true);
+        }
+
+        return true;
+      }
+
+      showMessage('Failed', res?.message || 'Could not unlock episode.');
+      return false;
+
+    } catch (err: any) {
+      showMessage('Error', err.message || 'Something went wrong.');
+      return false;
+    }
+  };
+
+  // AUDIO PLAYBACK
+  const playAudio = (episode: any) => {
+    if (!episode?.audio_url) return;
+
+    setCurrentPlayingEpisode(episode);
+    setIsPlaying(true);
+
+    if (audioRef.current) {
+      audioRef.current.src = episode.audio_url;
+      audioRef.current.play().catch(() => setIsPlaying(false));
+    }
+
+    try {
+      const historyKey = `storyvoid_history_${(userEmail || 'guest').toLowerCase()}`;
+      const saved = localStorage.getItem(historyKey);
+
+      let history = saved ? JSON.parse(saved) : [];
+
+      history = history.filter((item: any) => item.id !== episode.id);
+      history.unshift(episode);
+
+      if (history.length > 25) history.pop();
+
+      localStorage.setItem(historyKey, JSON.stringify(history));
+
+    } catch (err) {
+      console.error('History save error:', err);
+    }
+  };
+
+  // EPISODE ACTION
+  const handleEpisodeAction = async (episode: any, playlist: any[] = []) => {
+    const price = Number(episode.coin_price || 0);
+
+    if (price > 0 && !unlockedEpisodes[episode.id]) {
+      const unlocked = await handleUnlockEpisode(episode.id, price);
+      if (!unlocked) return;
+    }
+
+    if (currentPlayingEpisode?.id === episode.id && audioRef.current) {
+      if (audioRef.current.paused) {
+        audioRef.current.play();
+        setIsPlaying(true);
+      } else {
+        audioRef.current.pause();
+        setIsPlaying(false);
+      }
+      return;
+    }
+
+    const list = playlist.length > 0 ? playlist : [episode];
+
+    setCurrentPlaylist(list);
+
+    const foundIndex = list.findIndex(i => i.id === episode.id);
+
+    setCurrentIndex(foundIndex >= 0 ? foundIndex : 0);
+
+    playAudio(episode);
+  };
+
+  // PLAY PAUSE
+  const togglePlayPause = () => {
+    if (!audioRef.current) return;
+
+    if (audioRef.current.paused) {
+      audioRef.current.play();
+      setIsPlaying(true);
+    } else {
+      audioRef.current.pause();
+      setIsPlaying(false);
+    }
+  };
+
+  // NEXT EPISODE
+  const playNext = () => {
+    if (currentIndex < currentPlaylist.length - 1) {
+      const nextEp = currentPlaylist[currentIndex + 1];
+
+      setCurrentIndex(currentIndex + 1);
+
+      handleEpisodeAction(nextEp, currentPlaylist);
+    }
+  };
+
+  // PREVIOUS EPISODE
+  const playPrev = () => {
+    if (currentIndex > 0) {
+      const prevEp = currentPlaylist[currentIndex - 1];
+
+      setCurrentIndex(currentIndex - 1);
+
+      handleEpisodeAction(prevEp, currentPlaylist);
+    }
+  };
+
+  if (showSplash) return <SplashScreen />;
+
+  if (!authReady) {
+    return (
+      <div className="min-h-screen bg-[#0e0c12] flex items-center justify-center text-white">
+        Loading STORYVOID...
+      </div>
+    );
+  }
+
+  // GUEST LOGIN SCREEN
+  if (!isLoggedIn) {
+    return (
+      <>
+        <AuthScreen onLogin={handleLogin} />
+
+        {showLaunchPromos && (
+          <LaunchPromoModal
+            onClose={() => setShowLaunchPromos(false)}
+          />
+        )}
+      </>
+    );
+  }
+
+  const currentSelectedStory = series.find(
+    (s: any) => s.title === selectedStoryTitle
+  );
+
+  // HOME TAB PROPS
+  const homeProps = {
+    genres,
+    selectedGenreFilter,
+
+    onGenreChange: (g: string) => {
+      setSelectedGenreFilter(g);
+      setSelectedStoryTitle('');
+    },
+
+    selectedStory: currentSelectedStory,
+
+    onBackToStories: () => setSelectedStoryTitle(''),
+
+    onEpisodeClick: (ep: any, list: any[]) => handleEpisodeAction(ep, list),
+
+    unlockedEpisodes,
+
+    bannerImage: localStorage.getItem('storyvoid_custom_banner_image') || series[0]?.poster_url || '',
+
+    bannerTitle: localStorage.getItem('storyvoid_featured_title') || series[0]?.title || 'Discover Amazing Stories',
+
+    bannerDescription: series[0]?.description || 'Listen to amazing stories on STORYVOID',
+
+    onPlayFeatured: () => {
+      if (series[0]) setSelectedStoryTitle(series[0].title);
+    },
+
+    // SHARED DAILY AD SYSTEM
+    onWatchAd: handleWatchAdClick,
+    adsWatched,
+    adMessage,
+    isClaimingReward,
+
+    filteredStories: selectedGenreFilter === 'All'
+      ? series
+      : series.filter(
+          (s: any) => s.genre?.toLowerCase() === selectedGenreFilter.toLowerCase()
+        ),
+
+    loadingStories,
+    onRefresh: fetchStories,
+    onSelectStory: (title: string) => setSelectedStoryTitle(title),
+    currentPlayingEpisode,
+    isPlaying,
+    userEmail,
+  };
+
+  return (
+    <div className="min-h-screen bg-[#0e0c12] text-white pb-24">
+
+      <AppHeader
+        coins={coins}
+        onOpenCoinStore={() => setIsCoinStoreOpen(true)}
+        onOpenProfile={() => setActiveTab('profile')}
+      />
+
+      <audio
+        ref={audioRef}
+        onEnded={() => {
+          if (currentIndex < currentPlaylist.length - 1) {
+            playNext();
+          } else {
+            setIsPlaying(false);
+          }
+        }}
+        onPlay={() => setIsPlaying(true)}
+        onPause={() => setIsPlaying(false)}
+      />
+
+      <main className="px-3 pt-3">
+        <AppTabContent
+          activeTab={activeTab}
+          isAdmin={isAdmin}
+          homeProps={homeProps}
+          stories={stories}
+          series={series}
+          onEpisodeClick={(ep: any) => handleEpisodeAction(ep, [ep])}
+          userEmail={userEmail}
+          userId={currentUserId}
+          coins={coins}
+          onCoinsChanged={(balance: number) => setCoins(balance)}
+          onLogout={handleLogout}
+          onOpenCoinStore={() => setIsCoinStoreOpen(true)}
+          fetchStories={fetchStories}
+          showSuccessMessage={(msg: string) => showMessage('Success', msg, true)}
+          onWatchAd={handleWatchAdClick}
+          adsWatched={adsWatched}
+          adMessage={adMessage}
+          isClaimingReward={isClaimingReward}
+        />
+      </main>
+
+      {currentPlayingEpisode && (
+        <AudioPlayer
+          currentPlayingEpisode={currentPlayingEpisode}
+          isPlaying={isPlaying}
+          togglePlayPause={togglePlayPause}
+          playNext={playNext}
+          playPrev={playPrev}
+          audioRef={audioRef}
+        />
+      )}
+
+      <BottomNavigation
+        activeTab={activeTab}
+        isAdmin={isAdmin}
+        onTabChange={(tab: any) => setActiveTab(tab)}
+      />
+
+      {isCoinStoreOpen && (
+        <CoinStoreModal
+          isOpen={isCoinStoreOpen}
+          onClose={() => setIsCoinStoreOpen(false)}
+          onBuyCoins={() => {}}
+        />
+      )}
+
+      {modalConfig.isOpen && (
+        <NotificationModal
+          {...modalConfig}
+          onClose={() => setModalConfig(prev => ({
+            ...prev,
+            isOpen: false
+          }))}
+        />
+      )}
+
+      {showLaunchPromos && (
+        <LaunchPromoModal
+          onClose={() => setShowLaunchPromos(false)}
+        />
+      )}
+
+    </div>
+  );
+      }
+      
