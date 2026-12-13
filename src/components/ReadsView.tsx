@@ -1,4 +1,3 @@
-
 import React, { useEffect, useState } from 'react';
 import { supabase } from '../supabaseClient';
 
@@ -22,6 +21,7 @@ type Page = {
   id: string;
   page_number: number;
   content: string;
+  image_url?: string | null;
 };
 
 type Music = {
@@ -169,9 +169,10 @@ export const ReadsView: React.FC<Props> = ({
       }));
     }
 
+    // image_url bhi load hoga, taaki uploaded page image reader mein dikhe.
     const { data, error } = await supabase
       .from('book_pages')
-      .select('id,page_number,content')
+      .select('id,page_number,content,image_url')
       .eq('chapter_id', chapter.id)
       .order('page_number');
 
@@ -230,11 +231,7 @@ export const ReadsView: React.FC<Props> = ({
   };
 
   const changePage = (next: number) => {
-    const bounded = Math.max(
-      0,
-      Math.min(pages.length - 1, next)
-    );
-
+    const bounded = Math.max(0, Math.min(pages.length - 1, next));
     setPageIndex(bounded);
     saveProgress(bounded);
   };
@@ -330,14 +327,11 @@ export const ReadsView: React.FC<Props> = ({
         )}
 
         <article
-          onTouchStart={e =>
-            setTouchStart(e.touches[0].clientX)
-          }
+          onTouchStart={e => setTouchStart(e.touches[0].clientX)}
           onTouchEnd={e => {
             if (touchStart === null) return;
 
-            const delta =
-              e.changedTouches[0].clientX - touchStart;
+            const delta = e.changedTouches[0].clientX - touchStart;
 
             if (Math.abs(delta) > 45) {
               changePage(pageIndex + (delta < 0 ? 1 : -1));
@@ -350,13 +344,25 @@ export const ReadsView: React.FC<Props> = ({
           <div className="text-[10px] text-orange-400 tracking-widest text-center mb-6">
             STORYVOID READS
           </div>
+                    {page?.image_url && (
+            <div className="w-full mb-6">
+              <img
+                src={page.image_url}
+                alt={`Page ${page.page_number}`}
+                className="w-full max-h-[65vh] object-contain rounded-xl mx-auto"
+                loading="lazy"
+              />
+            </div>
+          )}
 
-          <div
-            style={{ fontSize }}
-            className="text-gray-100 leading-[1.9] whitespace-pre-wrap"
-          >
-            {page?.content}
-          </div>
+          {page?.content?.trim() && (
+            <div
+              style={{ fontSize }}
+              className="text-gray-100 leading-[1.9] whitespace-pre-wrap"
+            >
+              {page.content}
+            </div>
+          )}
 
           <div className="text-center text-xs text-gray-500 mt-8">
             Page {page?.page_number} / {pages.length}
@@ -537,4 +543,3 @@ export const ReadsView: React.FC<Props> = ({
     </section>
   );
 };
-  
