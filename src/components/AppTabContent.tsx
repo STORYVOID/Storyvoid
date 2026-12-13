@@ -1,20 +1,24 @@
+
 import React from 'react';
 import { HomeTab } from './HomeTab';
 import { SearchView } from './SearchView';
 import { VideoTab } from './VideoTab';
+import { ReadsView } from './ReadsView';
 import { LibraryView } from './LibraryView';
 import { ProfileView } from './ProfileView';
 import { AdminPanel } from '../AdminPanel';
 
 interface AppTabContentProps {
-  activeTab: 'home' | 'search' | 'video' | 'library' | 'profile' | 'admin';
+  activeTab: 'home' | 'search' | 'video' | 'reads' | 'library' | 'profile' | 'admin';
   isAdmin: boolean;
   homeProps: any;
   stories: any[];
   series?: any[];
   onEpisodeClick: (ep: any, playlist: any[]) => void;
   userEmail: string;
+  userId: string;
   coins: number;
+  onCoinsChanged: (balance: number) => void;
   onLogout: () => void;
   onOpenCoinStore: () => void;
   fetchStories: () => void;
@@ -33,7 +37,9 @@ export const AppTabContent: React.FC<AppTabContentProps> = ({
   series,
   onEpisodeClick,
   userEmail,
+  userId,
   coins,
+  onCoinsChanged,
   onLogout,
   onOpenCoinStore,
   fetchStories,
@@ -47,6 +53,20 @@ export const AppTabContent: React.FC<AppTabContentProps> = ({
     case 'home':
       return <HomeTab {...homeProps} />;
 
+    case 'video':
+      return <VideoTab />;
+
+    case 'reads':
+      return (
+        <ReadsView
+          userId={userId}
+          coins={coins}
+          onCoinsChanged={onCoinsChanged}
+          onOpenCoinStore={onOpenCoinStore}
+          isAdmin={isAdmin}
+        />
+      );
+
     case 'search':
       return (
         <SearchView
@@ -54,9 +74,6 @@ export const AppTabContent: React.FC<AppTabContentProps> = ({
           onEpisodeClick={onEpisodeClick}
         />
       );
-
-    case 'video':
-      return <VideoTab />;
 
     case 'library':
       return (
@@ -100,3 +117,4 @@ export const AppTabContent: React.FC<AppTabContentProps> = ({
       return <HomeTab {...homeProps} />;
   }
 };
+        
