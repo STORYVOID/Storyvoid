@@ -1,4 +1,3 @@
-
 import React, { useEffect, useRef, useState } from 'react';
 import { supabase } from '../../supabaseClient';
 
@@ -25,6 +24,7 @@ interface Page {
   chapter_id: string;
   page_number: number;
   content: string;
+  image_url: string | null;
 }
 
 const inputClass =
@@ -60,6 +60,9 @@ export const BooksManagementTab: React.FC = () => {
 
   const [pageNumber, setPageNumber] = useState('1');
   const [pageContent, setPageContent] = useState('');
+  const [pageImageUrl, setPageImageUrl] = useState('');
+  const [pageImageFile, setPageImageFile] = useState<File | null>(null);
+  const pageImageInputRef = useRef<HTMLInputElement>(null);
   const [pageFormOpen, setPageFormOpen] = useState(false);
   const [editingPageId, setEditingPageId] = useState('');
 
@@ -119,18 +122,14 @@ export const BooksManagementTab: React.FC = () => {
         const extension = coverFile.name.split('.').pop()?.toLowerCase() || 'jpg';
         const path = `books/covers/${Date.now()}.${extension}`;
 
-        const { error } = await supabase.storage
-          .from('Episode')
-          .upload(path, coverFile, {
-            contentType: coverFile.type,
-            upsert: false
-          });
+        const { error } = await supabase.storage.from('Episode').upload(path, coverFile, {
+          contentType: coverFile.type,
+          upsert: false
+        });
 
         if (error) throw error;
 
-        finalCoverUrl = supabase.storage
-          .from('Episode')
-          .getPublicUrl(path).data.publicUrl;
+        finalCoverUrl = supabase.storage.from('Episode').getPublicUrl(path).data.publicUrl;
       }
 
       const values = {
@@ -141,10 +140,7 @@ export const BooksManagementTab: React.FC = () => {
       };
 
       if (bookId) {
-        const { error } = await supabase
-          .from('books')
-          .update(values)
-          .eq('id', bookId);
+        const { error } = await supabase.from('books').update(values).eq('id', bookId);
         if (error) throw error;
         notify('Book updated!');
       } else {
@@ -179,10 +175,8 @@ export const BooksManagementTab: React.FC = () => {
 
     if (error) notify(error.message);
     else {
-      if (selectedBook?.id === book.id) {
-        setSelectedBook(null);
-        setSelectedChapter(null);
-      }
+      setSelectedBook(null);
+      setSelectedChapter(null);
       notify('Book deleted.');
       await loadBooks();
     }
@@ -215,12 +209,9 @@ export const BooksManagementTab: React.FC = () => {
       .from('book_chapters')
       .select('*')
       .eq('book_id', book.id)
-      .order('chapter_number', { ascending: true });
+      .order('chapter_number');
 
-    if (error) {
-      notify(error.message);
-      return;
-    }
+    if (error) return notify(error.message);
 
     setChapters(data || []);
     setChapterNumber(String((data || []).length + 1));
@@ -229,12 +220,9 @@ export const BooksManagementTab: React.FC = () => {
       .from('book_music')
       .select('*')
       .eq('book_id', book.id)
-      .order('slot_number', { ascending: true });
+      .order('slot_number');
 
-    if (result.error) {
-      notify(result.error.message);
-      return;
-    }
+    if (result.error) return notify(result.error.message);
 
     const urls = ['', '', ''];
     const active = [false, false, false];
@@ -259,12 +247,8 @@ export const BooksManagementTab: React.FC = () => {
     const number = Number(chapterNumber);
     const price = Number(coinPrice);
 
-    if (!Number.isInteger(number) || number < 1) {
-      return notify('Valid chapter number enter karo.');
-    }
-    if (!Number.isFinite(price) || price < 0) {
-      return notify('Valid coin price enter karo.');
-    }
+    if (!Number.isInteger(number) || number < 1) return notify('Valid chapter number enter karo.');
+    if (!Number.isFinite(price) || price < 0) return notify('Valid coin price enter karo.');
     if (!chapterTitle.trim()) return notify('Chapter title zaroori hai.');
 
     setLoading(true);
@@ -278,10 +262,7 @@ export const BooksManagementTab: React.FC = () => {
       };
 
       if (chapterId) {
-        const { error } = await supabase
-          .from('book_chapters')
-          .update(values)
-          .eq('id', chapterId);
+        const { error } = await supabase.from('book_chapters').update(values).eq('id', chapterId);
         if (error) throw error;
         notify('Chapter updated!');
       } else {
@@ -312,15 +293,8 @@ export const BooksManagementTab: React.FC = () => {
   const deleteChapter = async (chapter: Chapter) => {
     if (!window.confirm(`Delete Chapter ${chapter.chapter_number} and its pages?`)) return;
 
-    const { error } = await supabase
-      .from('book_chapters')
-      .delete()
-      .eq('id', chapter.id);
-
-    if (error) {
-      notify(error.message);
-      return;
-    }
+    const { error } = await supabase.from('book_chapters').delete().eq('id', chapter.id);
+    if (error) return notify(error.message);
 
     setSelectedChapter(null);
     await openBook(selectedBook!);
@@ -339,7 +313,7 @@ export const BooksManagementTab: React.FC = () => {
       notify('Chapter publish status updated.');
     }
   };
-            
+
   const openChapter = async (chapter: Chapter) => {
     setSelectedChapter(chapter);
     setPageFormOpen(false);
@@ -349,22 +323,28 @@ export const BooksManagementTab: React.FC = () => {
       .from('book_pages')
       .select('*')
       .eq('chapter_id', chapter.id)
-      .order('page_number', { ascending: true });
+      .order('page_number');
 
-    if (error) {
-      notify(error.message);
-      return;
-    }
+    if (error) return notify(error.message);
 
-    setPages(data || []);
+    setPages((data || []) as Page[]);
     setPageNumber(String((data || []).length + 1));
     setPageContent('');
+    setPageImageUrl('');
+    setPageImageFile(null);
   };
 
-  const startNewPage = () => {
+  const resetPageForm = () => {
     setEditingPageId('');
     setPageNumber(String(pages.length + 1));
     setPageContent('');
+    setPageImageUrl('');
+    setPageImageFile(null);
+    if (pageImageInputRef.current) pageImageInputRef.current.value = '';
+  };
+
+  const startNewPage = () => {
+    resetPageForm();
     setPageFormOpen(true);
   };
 
@@ -374,51 +354,74 @@ export const BooksManagementTab: React.FC = () => {
 
     const number = Number(pageNumber);
 
-    if (!Number.isInteger(number) || number < 1) {
-      return notify('Valid page number enter karo.');
+    if (!Number.isInteger(number) || number < 1) return notify('Valid page number enter karo.');
+    if (!pageContent.trim() && !pageImageUrl.trim() && !pageImageFile) {
+      return notify('Page par text ya image zaroor add karo.');
     }
-    if (!pageContent.trim()) return notify('Page content likho.');
 
     setLoading(true);
 
-    const { error } = await supabase
-      .from('book_pages')
-      .upsert({
-        chapter_id: selectedChapter.id,
-        page_number: number,
-        content: pageContent.trim()
-      }, {
-        onConflict: 'chapter_id,page_number'
-      });
+    try {
+      let finalImageUrl = pageImageUrl.trim();
 
-    if (error) {
-      notify(error.message);
-    } else {
+      if (pageImageFile) {
+        if (!pageImageFile.type.startsWith('image/')) {
+          throw new Error('Valid page image select karo.');
+        }
+
+        const extension = pageImageFile.name.split('.').pop()?.toLowerCase() || 'jpg';
+        const path = `books/pages/${selectedChapter.id}/${number}-${Date.now()}.${extension}`;
+
+        const { error: uploadError } = await supabase.storage
+          .from('Episode')
+          .upload(path, pageImageFile, {
+            contentType: pageImageFile.type,
+            upsert: false
+          });
+
+        if (uploadError) throw uploadError;
+
+        finalImageUrl = supabase.storage.from('Episode').getPublicUrl(path).data.publicUrl;
+      }
+
+      const { error } = await supabase
+        .from('book_pages')
+        .upsert({
+          chapter_id: selectedChapter.id,
+          page_number: number,
+          content: pageContent.trim(),
+          image_url: finalImageUrl || null
+        }, {
+          onConflict: 'chapter_id,page_number'
+        });
+
+      if (error) throw error;
+
       notify(editingPageId ? 'Page updated!' : 'New page added!');
       setPageFormOpen(false);
-      setEditingPageId('');
-      setPageContent('');
+      resetPageForm();
       await openChapter(selectedChapter);
+    } catch (err: any) {
+      notify(err.message || 'Page save nahi hua.');
+    } finally {
+      setLoading(false);
     }
-
-    setLoading(false);
   };
 
   const editPage = (page: Page) => {
     setEditingPageId(page.id);
     setPageNumber(String(page.page_number));
-    setPageContent(page.content);
+    setPageContent(page.content || '');
+    setPageImageUrl(page.image_url || '');
+    setPageImageFile(null);
+    if (pageImageInputRef.current) pageImageInputRef.current.value = '';
     setPageFormOpen(true);
   };
 
   const deletePage = async (page: Page) => {
     if (!window.confirm(`Delete page ${page.page_number}?`)) return;
 
-    const { error } = await supabase
-      .from('book_pages')
-      .delete()
-      .eq('id', page.id);
-
+    const { error } = await supabase.from('book_pages').delete().eq('id', page.id);
     if (error) notify(error.message);
     else {
       await openChapter(selectedChapter!);
@@ -445,31 +448,25 @@ export const BooksManagementTab: React.FC = () => {
           const extension = file.name.split('.').pop()?.toLowerCase() || 'mp3';
           const path = `books/music/${selectedBook.id}/${i + 1}-${Date.now()}.${extension}`;
 
-          const { error } = await supabase.storage
-            .from('Episode')
-            .upload(path, file, {
-              contentType: file.type,
-              upsert: false
-            });
+          const { error } = await supabase.storage.from('Episode').upload(path, file, {
+            contentType: file.type,
+            upsert: false
+          });
 
           if (error) throw error;
 
-          finalUrl = supabase.storage
-            .from('Episode')
-            .getPublicUrl(path).data.publicUrl;
+          finalUrl = supabase.storage.from('Episode').getPublicUrl(path).data.publicUrl;
         }
 
-        const { error } = await supabase
-          .from('book_music')
-          .upsert({
-            book_id: selectedBook.id,
-            slot_number: i + 1,
-            title: musicSlots[i],
-            audio_url: finalUrl,
-            is_active: musicActive[i] && Boolean(finalUrl)
-          }, {
-            onConflict: 'book_id,slot_number'
-          });
+        const { error } = await supabase.from('book_music').upsert({
+          book_id: selectedBook.id,
+          slot_number: i + 1,
+          title: musicSlots[i],
+          audio_url: finalUrl,
+          is_active: musicActive[i] && Boolean(finalUrl)
+        }, {
+          onConflict: 'book_id,slot_number'
+        });
 
         if (error) throw error;
       }
@@ -482,8 +479,7 @@ export const BooksManagementTab: React.FC = () => {
       setLoading(false);
     }
   };
-
-  return (
+    return (
     <div className="space-y-4">
       {message && (
         <div className="bg-[#201a25] border border-orange-500/40 text-orange-400 p-3 rounded-xl text-xs">
@@ -491,7 +487,6 @@ export const BooksManagementTab: React.FC = () => {
         </div>
       )}
 
-      {/* BOOK LIST AND FORM */}
       {!selectedBook && (
         <>
           <form onSubmit={saveBook} className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 space-y-3">
@@ -531,7 +526,6 @@ export const BooksManagementTab: React.FC = () => {
 
           <div className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 space-y-3">
             <h3 className="text-sm font-bold text-orange-400">📚 Your Books</h3>
-
             {loading && <p className="text-xs text-gray-400">Loading...</p>}
 
             {books.map(book => (
@@ -540,7 +534,6 @@ export const BooksManagementTab: React.FC = () => {
                   {book.cover_url && (
                     <img src={book.cover_url} alt={book.title} className="w-16 h-20 object-cover rounded-lg" />
                   )}
-
                   <div className="flex-1 min-w-0">
                     <p className="text-sm text-white font-bold">{book.title}</p>
                     <p className="text-xs text-gray-400">{book.genre}</p>
@@ -569,7 +562,6 @@ export const BooksManagementTab: React.FC = () => {
         </>
       )}
 
-      {/* SELECTED BOOK */}
       {selectedBook && (
         <>
           <button
@@ -590,7 +582,6 @@ export const BooksManagementTab: React.FC = () => {
 
           {!selectedChapter && (
             <>
-              {/* TWO CLEAR SECTIONS */}
               <div className="grid grid-cols-2 gap-2">
                 <button
                   onClick={() => setSection('chapters')}
@@ -598,7 +589,6 @@ export const BooksManagementTab: React.FC = () => {
                 >
                   📚 Chapters
                 </button>
-
                 <button
                   onClick={() => setSection('music')}
                   className={`rounded-xl p-3 text-xs font-bold ${section === 'music' ? 'bg-orange-500 text-white' : 'bg-[#16131c] text-gray-400 border border-gray-800'}`}
@@ -607,7 +597,6 @@ export const BooksManagementTab: React.FC = () => {
                 </button>
               </div>
 
-              {/* CHAPTERS SECTION */}
               {section === 'chapters' && (
                 <>
                   <form onSubmit={saveChapter} className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 space-y-3">
@@ -616,9 +605,7 @@ export const BooksManagementTab: React.FC = () => {
                     </h3>
 
                     <input className={inputClass} type="number" min="1" value={chapterNumber} onChange={e => setChapterNumber(e.target.value)} placeholder="Chapter number" required />
-
                     <input className={inputClass} value={chapterTitle} onChange={e => setChapterTitle(e.target.value)} placeholder="Chapter title" required />
-
                     <input className={inputClass} type="number" min="0" value={coinPrice} onChange={e => setCoinPrice(e.target.value)} placeholder="Coin price" required />
 
                     <button disabled={loading} className="w-full bg-orange-500 text-white rounded-xl p-3 text-xs font-bold">
@@ -626,7 +613,12 @@ export const BooksManagementTab: React.FC = () => {
                     </button>
 
                     {chapterId && (
-                      <button type="button" onClick={() => { setChapterId(''); setChapterTitle(''); setChapterNumber(String(chapters.length + 1)); setCoinPrice('40'); }} className="w-full bg-gray-700 text-white rounded-xl p-2 text-xs">
+                      <button type="button" onClick={() => {
+                        setChapterId('');
+                        setChapterTitle('');
+                        setChapterNumber(String(chapters.length + 1));
+                        setCoinPrice('40');
+                      }} className="w-full bg-gray-700 text-white rounded-xl p-2 text-xs">
                         Cancel Edit
                       </button>
                     )}
@@ -651,7 +643,7 @@ export const BooksManagementTab: React.FC = () => {
                           onClick={() => openChapter(chapter)}
                           className="w-full bg-orange-500/15 border border-orange-500/40 text-orange-400 rounded-lg p-2.5 text-xs font-bold"
                         >
-                          📝 Manage Pages ({pages.filter(p => p.chapter_id === chapter.id).length || 'Open'})
+                          📝 Manage Pages
                         </button>
 
                         <div className="grid grid-cols-3 gap-2">
@@ -669,7 +661,6 @@ export const BooksManagementTab: React.FC = () => {
                 </>
               )}
 
-              {/* MUSIC SECTION - SEPARATE */}
               {section === 'music' && (
                 <div className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 space-y-3">
                   <h3 className="text-sm font-bold text-orange-400">🎵 Book Background Music</h3>
@@ -727,7 +718,6 @@ export const BooksManagementTab: React.FC = () => {
             </>
           )}
 
-          {/* PAGE EDITOR */}
           {selectedChapter && (
             <>
               <button
@@ -744,16 +734,11 @@ export const BooksManagementTab: React.FC = () => {
                 <h3 className="text-sm font-bold text-orange-400">
                   📝 Chapter {selectedChapter.chapter_number}: {selectedChapter.title}
                 </h3>
-                <p className="text-xs text-gray-400 mt-1">
-                  Total pages: {pages.length}
-                </p>
+                <p className="text-xs text-gray-400 mt-1">Total pages: {pages.length}</p>
               </div>
 
               {!pageFormOpen && (
-                <button
-                  onClick={startNewPage}
-                  className="w-full bg-orange-500 text-white rounded-xl p-4 text-sm font-bold shadow-lg"
-                >
+                <button onClick={startNewPage} className="w-full bg-orange-500 text-white rounded-xl p-4 text-sm font-bold shadow-lg">
                   + Add New Page
                 </button>
               )}
@@ -776,12 +761,41 @@ export const BooksManagementTab: React.FC = () => {
 
                   <textarea
                     className={inputClass}
-                    rows={12}
+                    rows={10}
                     value={pageContent}
                     onChange={e => setPageContent(e.target.value)}
-                    placeholder="Is page ka poora text yahan likho..."
-                    required
+                    placeholder="Is page ka text yahan likho (optional agar image hai)..."
                   />
+
+                  <div className="border border-orange-500/30 rounded-xl p-3 space-y-2">
+                    <p className="text-xs text-orange-400 font-bold">🖼️ Page Image</p>
+
+                    <input
+                      className={inputClass}
+                      value={pageImageUrl}
+                      onChange={e => setPageImageUrl(e.target.value)}
+                      placeholder="Image URL (optional)"
+                    />
+
+                    <label className="block text-xs text-gray-400">
+                      Ya phone se image upload karo
+                      <input
+                        ref={pageImageInputRef}
+                        type="file"
+                        accept="image/*"
+                        onChange={e => setPageImageFile(e.target.files?.[0] || null)}
+                        className="block w-full mt-2 text-xs"
+                      />
+                    </label>
+
+                    {pageImageFile && (
+                      <p className="text-xs text-orange-400">{pageImageFile.name}</p>
+                    )}
+
+                    {pageImageUrl && (
+                      <img src={pageImageUrl} alt="Page preview" className="w-full max-h-64 object-contain rounded-lg bg-black/30" />
+                    )}
+                  </div>
 
                   <button disabled={loading} className="w-full bg-orange-500 text-white rounded-xl p-3 text-xs font-bold">
                     {loading ? 'Saving...' : editingPageId ? 'Update Page' : 'Save New Page'}
@@ -791,8 +805,7 @@ export const BooksManagementTab: React.FC = () => {
                     type="button"
                     onClick={() => {
                       setPageFormOpen(false);
-                      setEditingPageId('');
-                      setPageContent('');
+                      resetPageForm();
                     }}
                     className="w-full bg-gray-700 text-white rounded-xl p-3 text-xs"
                   >
@@ -802,17 +815,17 @@ export const BooksManagementTab: React.FC = () => {
               )}
 
               <div className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 space-y-2">
-                <h3 className="text-sm font-bold text-orange-400">
-                  Saved Pages ({pages.length})
-                </h3>
+                <h3 className="text-sm font-bold text-orange-400">Saved Pages ({pages.length})</h3>
 
                 {pages.map(page => (
-                  <div key={page.id} className="bg-[#0f0d13] rounded-xl p-3 flex justify-between gap-2">
-                    <div className="min-w-0">
+                  <div key={page.id} className="bg-[#0f0d13] rounded-xl p-3 flex gap-3 justify-between">
+                    {page.image_url && (
+                      <img src={page.image_url} alt={`Page ${page.page_number}`} className="w-14 h-16 object-cover rounded-lg" />
+                    )}
+                    <div className="min-w-0 flex-1">
                       <p className="text-xs text-white font-bold">Page {page.page_number}</p>
                       <p className="text-xs text-gray-500 line-clamp-2">{page.content}</p>
                     </div>
-
                     <div className="flex gap-2 shrink-0">
                       <button onClick={() => editPage(page)} className="text-orange-400 text-xs">Edit</button>
                       <button onClick={() => deletePage(page)} className="text-red-400 text-xs">Delete</button>
@@ -833,4 +846,3 @@ export const BooksManagementTab: React.FC = () => {
 };
 
 export default BooksManagementTab;
-    
