@@ -399,12 +399,12 @@ export const ReadsView: React.FC<Props> = ({
             min-height: 100dvh;
             overflow: hidden;
             box-sizing: border-box;
-            padding: 8px;
+            padding: 6px 8px;
             margin: 0 !important;
             background: #0e0c12;
             display: flex;
             flex-direction: column;
-            gap: 6px;
+            gap: 3px;
           }
 
           .sv-book-stage {
@@ -505,16 +505,18 @@ export const ReadsView: React.FC<Props> = ({
             padding: 5px;
           }
 
+          /* Fullscreen reader: controls aur page ko compact rakho */
           .sv-reader-fullscreen .sv-reader-stage-wrap {
-            flex: 1;
+            flex: 0 1 auto;
             min-height: 0;
             display: flex;
             align-items: center;
             justify-content: center;
+            padding: 0;
           }
 
           .sv-reader-fullscreen .sv-book-stage {
-            height: 100%;
+            height: auto;
             width: 100%;
             display: flex;
             align-items: center;
@@ -522,29 +524,41 @@ export const ReadsView: React.FC<Props> = ({
           }
 
           .sv-reader-fullscreen .sv-book-sheet {
-            width: min(100%, 1000px);
-            height: 100%;
-            max-height: 100%;
+            width: min(88vw, 62dvh);
+            height: 78dvh;
+            max-height: 78dvh;
             min-height: 0;
-            aspect-ratio: auto;
+            aspect-ratio: 3 / 4;
           }
 
           .sv-reader-fullscreen .sv-book-page-content {
-            padding: 8px;
+            padding: 4px;
           }
 
           .sv-reader-fullscreen .sv-reader-topbar {
             flex-shrink: 0;
-            min-height: 24px;
+            min-height: 22px;
+            padding-top: 0;
+            padding-bottom: 0;
           }
 
           .sv-reader-fullscreen .sv-reader-controls {
             flex-shrink: 0;
-            padding-bottom: 2px;
+            min-height: 30px;
+            padding: 0;
+            margin-top: -2px;
           }
 
           .sv-reader-fullscreen .sv-book-page-text {
             font-size: 17px;
+          }
+
+          .sv-reader-fullscreen .sv-book-page-image {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            object-position: center;
+            flex: 1;
           }
 
           @media (max-width: 480px) {
@@ -559,14 +573,39 @@ export const ReadsView: React.FC<Props> = ({
             }
           }
 
+          /* Landscape mein portrait page ko zyada height aur width do */
           @media (orientation: landscape) {
+            .sv-reader-fullscreen .sv-reader-stage-wrap {
+              flex: 0 1 auto;
+              min-height: 0;
+            }
+
+            .sv-reader-fullscreen .sv-book-stage {
+              height: auto;
+              width: 100%;
+            }
+
             .sv-reader-fullscreen .sv-book-sheet {
-              width: min(100%, 1200px);
-              height: 100%;
+              width: min(62dvh, 88vw);
+              height: 78dvh;
+              max-height: 78dvh;
+              min-height: 0;
+              aspect-ratio: 3 / 4;
             }
 
             .sv-reader-fullscreen .sv-book-page-image {
+              width: 100%;
+              height: 100%;
               max-height: 100%;
+              object-fit: contain;
+            }
+          }
+
+          @media (orientation: portrait) {
+            .sv-reader-fullscreen .sv-book-sheet {
+              width: min(88vw, 55dvh);
+              height: 76dvh;
+              max-height: 76dvh;
             }
           }
         `}</style>
