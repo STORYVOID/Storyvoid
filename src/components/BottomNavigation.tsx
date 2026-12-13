@@ -1,3 +1,4 @@
+
 import React from 'react';
 
 interface BottomNavigationProps {
@@ -14,6 +15,7 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
   const tabs = [
     { id: 'home', label: 'HOME', icon: '🏠' },
     { id: 'video', label: 'VIDEO', icon: '🎬' },
+    { id: 'reads', label: 'READS', icon: '📖' },
     { id: 'search', label: 'SEARCH', icon: '🔍' },
     { id: 'library', label: 'LIBRARY', icon: '📚' },
     { id: 'profile', label: 'PROFILE', icon: '👤' },
@@ -41,3 +43,4 @@ export const BottomNavigation: React.FC<BottomNavigationProps> = ({
     </nav>
   );
 };
+      
