@@ -70,6 +70,9 @@ export const ReadsView: React.FC<Props> = ({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isLandscape, setIsLandscape] = useState(false);
 
+  // Admin Panel se Books ON/OFF control
+  const [booksEnabled, setBooksEnabled] = useState(true);
+
   const readerRef = useRef<HTMLElement | null>(null);
 
   const loadBooks = async () => {
@@ -91,7 +94,33 @@ export const ReadsView: React.FC<Props> = ({
   };
 
   useEffect(() => {
-    loadBooks();
+    const initializeBooks = async () => {
+      setLoading(true);
+
+      const { data, error } = await supabase
+        .from('books_settings')
+        .select('is_enabled')
+        .eq('id', 1)
+        .maybeSingle();
+
+      if (error) {
+        setMessage(error.message);
+        setLoading(false);
+        return;
+      }
+
+      const enabled = data?.is_enabled ?? true;
+      setBooksEnabled(enabled);
+
+      if (enabled) {
+        await loadBooks();
+      } else {
+        setBooks([]);
+        setLoading(false);
+      }
+    };
+
+    initializeBooks();
   }, []);
 
   useEffect(() => {
@@ -366,6 +395,20 @@ export const ReadsView: React.FC<Props> = ({
       </div>
     </div>
   );
+    // Books system OFF hone par user ko reader/catalog nahi dikhega
+  if (!booksEnabled) {
+    return (
+      <section className="max-w-3xl mx-auto text-center py-16">
+        <div className="text-5xl mb-4">📚</div>
+        <h2 className="text-xl font-bold text-white">
+          Books Temporarily Unavailable
+        </h2>
+        <p className="text-sm text-gray-400 mt-2">
+          Books section is currently unavailable. Please check back later.
+        </p>
+      </section>
+    );
+  }
 
   // PAGE READER
   if (selectedChapter) {
@@ -505,7 +548,6 @@ export const ReadsView: React.FC<Props> = ({
             padding: 5px;
           }
 
-          /* Fullscreen reader: controls aur page ko compact rakho */
           .sv-reader-fullscreen .sv-reader-stage-wrap {
             flex: 0 1 auto;
             min-height: 0;
@@ -573,7 +615,6 @@ export const ReadsView: React.FC<Props> = ({
             }
           }
 
-          /* Landscape mein portrait page ko zyada height aur width do */
           @media (orientation: landscape) {
             .sv-reader-fullscreen .sv-reader-stage-wrap {
               flex: 0 1 auto;
@@ -609,7 +650,8 @@ export const ReadsView: React.FC<Props> = ({
             }
           }
         `}</style>
-                <div className="sv-reader-topbar flex items-center justify-between px-1 py-1">
+
+        <div className="sv-reader-topbar flex items-center justify-between px-1 py-1">
           {isFullscreen ? (
             <span className="text-[9px] tracking-[2px] text-orange-400 font-bold">
               STORYVOID READS
@@ -667,7 +709,6 @@ export const ReadsView: React.FC<Props> = ({
               className="min-w-0 flex-1 text-[10px] px-2 py-2 rounded-lg bg-[#292332] text-gray-200 border border-white/10 outline-none"
             >
               <option value="">Select</option>
-
               {music.map(item => (
                 <option key={item.id} value={item.id}>
                   {item.title}
@@ -794,9 +835,8 @@ export const ReadsView: React.FC<Props> = ({
         )}
       </section>
     );
-  }
-
-  // BOOK DETAILS
+}
+    // BOOK DETAILS
   if (selectedBook) {
     return (
       <section className="max-w-xl mx-auto space-y-4">
@@ -841,7 +881,6 @@ export const ReadsView: React.FC<Props> = ({
           >
             <span>
               <b>Chapter {ch.chapter_number}</b>
-
               <span className="block text-xs text-gray-400">
                 {ch.title}
               </span>
@@ -948,3 +987,5 @@ export const ReadsView: React.FC<Props> = ({
     </section>
   );
 };
+
+export default ReadsView;
