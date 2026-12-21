@@ -1,6 +1,7 @@
 
 import { useState, useEffect } from 'react';
 import { EpisodeList } from './EpisodeList';
+import { useFeaturedBanner } from '../hooks/useFeaturedBanner';
 
 interface HomeTabProps {
   genres: string[];
@@ -53,14 +54,17 @@ export const HomeTab: React.FC<HomeTabProps> = ({
   adMessage = '',
   isClaimingReward = false,
 }) => {
+  const {
+    storyTitle: sharedFeaturedTitle,
+    imageUrl: sharedFeaturedImage,
+    isEnabled: isFeaturedEnabled,
+  } = useFeaturedBanner();
+
   const [promoTitle, setPromoTitle] = useState('');
   const [promoMediaUrl, setPromoMediaUrl] = useState('');
   const [promoLink, setPromoLink] = useState('');
   const [isPromoEnabled, setIsPromoEnabled] = useState(true);
-  const [isFeaturedEnabled, setIsFeaturedEnabled] = useState(true);
 
-  // LOAD PROMO SETTINGS ONLY
-  // Daily ad count is managed centrally by App.tsx + Supabase.
   useEffect(() => {
     try {
       setPromoTitle(localStorage.getItem('storyvoid_promo_title') || '');
@@ -70,12 +74,8 @@ export const HomeTab: React.FC<HomeTabProps> = ({
       setIsPromoEnabled(
         localStorage.getItem('storyvoid_promo_enabled') !== 'false'
       );
-
-      setIsFeaturedEnabled(
-        localStorage.getItem('storyvoid_featured_enabled') !== 'false'
-      );
     } catch (err) {
-      console.error('Error loading config:', err);
+      console.error('Error loading promo config:', err);
     }
   }, []);
 
@@ -93,9 +93,31 @@ export const HomeTab: React.FC<HomeTabProps> = ({
 
   const dailyLimitReached = adsWatched >= 5;
 
+  const featuredStory = sharedFeaturedTitle
+    ? filteredStories.find(
+        (story: any) => story.title === sharedFeaturedTitle
+      )
+    : null;
+
+  const displayedBannerTitle =
+    sharedFeaturedTitle || bannerTitle;
+
+  const displayedBannerImage =
+    sharedFeaturedImage || bannerImage;
+
+  const displayedBannerDescription =
+    featuredStory?.description || bannerDescription;
+
+  const handleFeaturedPlay = () => {
+    if (sharedFeaturedTitle) {
+      onSelectStory(sharedFeaturedTitle);
+    } else {
+      onPlayFeatured();
+    }
+  };
+
   return (
     <div className="space-y-4 pb-20 relative">
-
       {/* GENRES */}
       <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
         {genres.map((genre) => (
@@ -179,16 +201,16 @@ export const HomeTab: React.FC<HomeTabProps> = ({
             </div>
           )}
 
-          {/* FEATURED BANNER */}
+          {/* SHARED FEATURED BANNER */}
           {isFeaturedEnabled && (
             <div
               className="relative w-full overflow-hidden rounded-2xl border border-[#69422e]"
               style={{ aspectRatio: '2.05 / 1' }}
             >
-              {bannerImage && (
-                isVideoFile(bannerImage) ? (
+              {displayedBannerImage && (
+                isVideoFile(displayedBannerImage) ? (
                   <video
-                    src={bannerImage}
+                    src={displayedBannerImage}
                     autoPlay
                     loop
                     muted
@@ -197,8 +219,8 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                   />
                 ) : (
                   <img
-                    src={bannerImage}
-                    alt={bannerTitle}
+                    src={displayedBannerImage}
+                    alt={displayedBannerTitle}
                     className="absolute inset-0 w-full h-full object-cover"
                   />
                 )
@@ -212,15 +234,15 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                 </span>
 
                 <h2 className="text-sm font-black mt-1.5 text-white">
-                  {bannerTitle}
+                  {displayedBannerTitle}
                 </h2>
 
                 <p className="text-[11px] text-gray-200 mt-1 line-clamp-1">
-                  {bannerDescription}
+                  {displayedBannerDescription}
                 </p>
 
                 <button
-                  onClick={onPlayFeatured}
+                  onClick={handleFeaturedPlay}
                   className="mt-2 rounded-xl bg-[#ff741c] px-3.5 py-1.5 text-xs font-bold cursor-pointer"
                 >
                   ✨ Play Now
@@ -324,9 +346,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
 
                   <p className="text-[10px] text-gray-400 mt-0.5">
                     {story.episodesCount}{' '}
-                    {story.episodesCount === 1
-                      ? 'Episode'
-                      : 'Episodes'}
+                    {story.episodesCount === 1 ? 'Episode' : 'Episodes'}
                   </p>
                 </button>
               ))}
@@ -337,4 +357,3 @@ export const HomeTab: React.FC<HomeTabProps> = ({
     </div>
   );
 };
-            
