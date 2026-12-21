@@ -60,11 +60,24 @@ export default function App() {
   const { stories, loadingStories, fetchStories, series } = useStories();
 
   const genres = [
-    'All', 'Fantasy', 'Romance', 'Crime', 'Thriller',
-    'Horror', 'Mystery', 'Action', 'Drama', 'Sci-Fi', 'Comedy'
+    'All',
+    'Fantasy',
+    'Romance',
+    'Crime',
+    'Thriller',
+    'Horror',
+    'Mystery',
+    'Action',
+    'Drama',
+    'Sci-Fi',
+    'Comedy'
   ];
 
-  const showMessage = (title: string, message: string, isSuccess = false) => {
+  const showMessage = (
+    title: string,
+    message: string,
+    isSuccess = false
+  ) => {
     setModalConfig({ isOpen: true, title, message, isSuccess });
   };
 
@@ -80,7 +93,9 @@ export default function App() {
       setAdsWatched(count);
 
       if (count >= 5) {
-        setAdMessage('✨ Daily limit reached! (5/5 ads watched). Come back tomorrow.');
+        setAdMessage(
+          '✨ Daily limit reached! (5/5 ads watched). Come back tomorrow.'
+        );
       } else if (count > 0) {
         setAdMessage(`📺 You have watched ${count}/5 ads today.`);
       } else {
@@ -99,11 +114,21 @@ export default function App() {
   const fetchUserWallet = async (userId: string) => {
     try {
       const [walletRes, unlockedRes] = await Promise.all([
-        supabase.from('app_users').select('coins').eq('id', userId).maybeSingle(),
-        supabase.from('unlocked_episodes').select('episode_id').eq('user_id', userId),
+        supabase
+          .from('app_users')
+          .select('coins')
+          .eq('id', userId)
+          .maybeSingle(),
+
+        supabase
+          .from('unlocked_episodes')
+          .select('episode_id')
+          .eq('user_id', userId),
       ]);
 
-      if (walletRes.data) setCoins(walletRes.data.coins ?? 30);
+      if (walletRes.data) {
+        setCoins(walletRes.data.coins ?? 30);
+      }
 
       if (unlockedRes.data) {
         const map: Record<string, boolean> = {};
@@ -155,7 +180,9 @@ export default function App() {
 
       const [statusResult, walletResult] = await Promise.all([
         supabase.rpc('get_ad_reward_status'),
-        supabase.from('app_users')
+
+        supabase
+          .from('app_users')
           .select('coins')
           .eq('id', userId)
           .maybeSingle(),
@@ -241,13 +268,17 @@ export default function App() {
           );
 
           if (!verified) {
-            throw new Error('SSV verification is still pending. Please check your wallet shortly.');
+            throw new Error(
+              'SSV verification is still pending. Please check your wallet shortly.'
+            );
           }
 
           const updatedCount = await fetchAdRewardStatus();
 
           if (updatedCount !== null && updatedCount >= 5) {
-            setAdMessage('🔥 Daily quota completed! You earned 30 coins today.');
+            setAdMessage(
+              '🔥 Daily quota completed! You earned 30 coins today.'
+            );
 
             showMessage(
               'Limit Reached',
@@ -274,7 +305,9 @@ export default function App() {
       const errorText = String(error?.message || '');
 
       if (errorText.includes('SSV verification is still pending')) {
-        setAdMessage('⏳ Verification pending. Please check your wallet shortly.');
+        setAdMessage(
+          '⏳ Verification pending. Please check your wallet shortly.'
+        );
 
         showMessage(
           'Verification Pending',
@@ -297,16 +330,18 @@ export default function App() {
       claimLockRef.current = false;
     }
   };
-    
+
   // AUTH INITIALIZATION
   useEffect(() => {
     const timer = setTimeout(() => setShowSplash(false), 2500);
 
     fetchStories();
 
-    const { data: authListener } = supabase.auth.onAuthStateChange((_, session) => {
-      setTimeout(() => applyAuthUser(session?.user || null), 0);
-    });
+    const { data: authListener } = supabase.auth.onAuthStateChange(
+      (_, session) => {
+        setTimeout(() => applyAuthUser(session?.user || null), 0);
+      }
+    );
 
     supabase.auth.getSession().then(({ data: { session } }) => {
       applyAuthUser(session?.user || null);
@@ -333,7 +368,9 @@ export default function App() {
 
   // LOGIN
   const handleLogin = async () => {
-    const { data: { session } } = await supabase.auth.getSession();
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
 
     if (session?.user) {
       await applyAuthUser(session.user);
@@ -349,7 +386,10 @@ export default function App() {
   };
 
   // EPISODE UNLOCK SYSTEM
-  const handleUnlockEpisode = async (episodeId: string, price: number): Promise<boolean> => {
+  const handleUnlockEpisode = async (
+    episodeId: string,
+    price: number
+  ): Promise<boolean> => {
     if (!isLoggedIn) {
       showMessage('Login Required', 'Please login to unlock episodes.');
       return false;
@@ -358,9 +398,12 @@ export default function App() {
     if (unlockedEpisodes[episodeId]) return true;
 
     try {
-      const { data, error } = await supabase.rpc('unlock_episode_with_coins', {
-        p_episode_id: episodeId
-      });
+      const { data, error } = await supabase.rpc(
+        'unlock_episode_with_coins',
+        {
+          p_episode_id: episodeId,
+        }
+      );
 
       if (error) throw error;
 
@@ -370,14 +413,21 @@ export default function App() {
         setCoins(Number(res.balance));
       }
 
-      if (res?.message === 'unlocked' || res?.message === 'already_unlocked') {
+      if (
+        res?.message === 'unlocked' ||
+        res?.message === 'already_unlocked'
+      ) {
         setUnlockedEpisodes(prev => ({
           ...prev,
-          [episodeId]: true
+          [episodeId]: true,
         }));
 
         if (res.message === 'unlocked') {
-          showMessage('Unlocked!', `Episode unlocked for ${price} coins.`, true);
+          showMessage(
+            'Unlocked!',
+            `Episode unlocked for ${price} coins.`,
+            true
+          );
         }
 
         return true;
@@ -405,7 +455,10 @@ export default function App() {
     }
 
     try {
-      const historyKey = `storyvoid_history_${(userEmail || 'guest').toLowerCase()}`;
+      const historyKey = `storyvoid_history_${(
+        userEmail || 'guest'
+      ).toLowerCase()}`;
+
       const saved = localStorage.getItem(historyKey);
 
       let history = saved ? JSON.parse(saved) : [];
@@ -423,7 +476,10 @@ export default function App() {
   };
 
   // EPISODE ACTION
-  const handleEpisodeAction = async (episode: any, playlist: any[] = []) => {
+  const handleEpisodeAction = async (
+    episode: any,
+    playlist: any[] = []
+  ) => {
     const price = Number(episode.coin_price || 0);
 
     if (price > 0 && !unlockedEpisodes[episode.id]) {
@@ -431,7 +487,10 @@ export default function App() {
       if (!unlocked) return;
     }
 
-    if (currentPlayingEpisode?.id === episode.id && audioRef.current) {
+    if (
+      currentPlayingEpisode?.id === episode.id &&
+      audioRef.current
+    ) {
       if (audioRef.current.paused) {
         audioRef.current.play();
         setIsPlaying(true);
@@ -439,6 +498,7 @@ export default function App() {
         audioRef.current.pause();
         setIsPlaying(false);
       }
+
       return;
     }
 
@@ -531,18 +591,24 @@ export default function App() {
 
     onBackToStories: () => setSelectedStoryTitle(''),
 
-    onEpisodeClick: (ep: any, list: any[]) => handleEpisodeAction(ep, list),
+    onEpisodeClick: (ep: any, list: any[]) =>
+      handleEpisodeAction(ep, list),
 
     unlockedEpisodes,
 
-    bannerImage: localStorage.getItem('storyvoid_custom_banner_image') || series[0]?.poster_url || '',
+    // Banner fallback now comes from Supabase stories only.
+    // No device-specific featured banner localStorage values.
+    bannerImage: series[0]?.poster_url || '',
 
-    bannerTitle: localStorage.getItem('storyvoid_featured_title') || series[0]?.title || 'Discover Amazing Stories',
+    bannerTitle: series[0]?.title || 'Discover Amazing Stories',
 
-    bannerDescription: series[0]?.description || 'Listen to amazing stories on STORYVOID',
+    bannerDescription:
+      series[0]?.description || 'Listen to amazing stories on STORYVOID',
 
     onPlayFeatured: () => {
-      if (series[0]) setSelectedStoryTitle(series[0].title);
+      if (series[0]) {
+        setSelectedStoryTitle(series[0].title);
+      }
     },
 
     // SHARED DAILY AD SYSTEM
@@ -551,15 +617,21 @@ export default function App() {
     adMessage,
     isClaimingReward,
 
-    filteredStories: selectedGenreFilter === 'All'
-      ? series
-      : series.filter(
-          (s: any) => s.genre?.toLowerCase() === selectedGenreFilter.toLowerCase()
-        ),
+    filteredStories:
+      selectedGenreFilter === 'All'
+        ? series
+        : series.filter(
+            (s: any) =>
+              s.genre?.toLowerCase() ===
+              selectedGenreFilter.toLowerCase()
+          ),
 
     loadingStories,
     onRefresh: fetchStories,
-    onSelectStory: (title: string) => setSelectedStoryTitle(title),
+
+    onSelectStory: (title: string) =>
+      setSelectedStoryTitle(title),
+
     currentPlayingEpisode,
     isPlaying,
     userEmail,
@@ -594,15 +666,21 @@ export default function App() {
           homeProps={homeProps}
           stories={stories}
           series={series}
-          onEpisodeClick={(ep: any) => handleEpisodeAction(ep, [ep])}
+          onEpisodeClick={(ep: any) =>
+            handleEpisodeAction(ep, [ep])
+          }
           userEmail={userEmail}
           userId={currentUserId}
           coins={coins}
-          onCoinsChanged={(balance: number) => setCoins(balance)}
+          onCoinsChanged={(balance: number) =>
+            setCoins(balance)
+          }
           onLogout={handleLogout}
           onOpenCoinStore={() => setIsCoinStoreOpen(true)}
           fetchStories={fetchStories}
-          showSuccessMessage={(msg: string) => showMessage('Success', msg, true)}
+          showSuccessMessage={(msg: string) =>
+            showMessage('Success', msg, true)
+          }
           onWatchAd={handleWatchAdClick}
           adsWatched={adsWatched}
           adMessage={adMessage}
@@ -638,10 +716,12 @@ export default function App() {
       {modalConfig.isOpen && (
         <NotificationModal
           {...modalConfig}
-          onClose={() => setModalConfig(prev => ({
-            ...prev,
-            isOpen: false
-          }))}
+          onClose={() =>
+            setModalConfig(prev => ({
+              ...prev,
+              isOpen: false,
+            }))
+          }
         />
       )}
 
@@ -653,5 +733,4 @@ export default function App() {
 
     </div>
   );
-      }
-      
+}
