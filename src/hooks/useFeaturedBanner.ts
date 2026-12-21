@@ -1,38 +1,103 @@
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { supabase } from '../supabaseClient';
 
-const TITLE_KEY = 'storyvoid_featured_title';
-const IMAGE_KEY = 'storyvoid_custom_banner_image';
+const TABLE = 'home_featured_banner';
+
+interface FeaturedBannerSettings {
+  storyTitle: string;
+  imageUrl: string;
+  isEnabled: boolean;
+}
+
+const DEFAULT_SETTINGS: FeaturedBannerSettings = {
+  storyTitle: '',
+  imageUrl: '',
+  isEnabled: true,
+};
 
 export const useFeaturedBanner = () => {
-  const [customTitle, setCustomTitle] = useState(() => {
-    if (typeof window === 'undefined') return '';
-    return localStorage.getItem(TITLE_KEY) || '';
-  });
+  const [settings, setSettings] =
+    useState<FeaturedBannerSettings>(DEFAULT_SETTINGS);
+  const [loading, setLoading] = useState(true);
 
-  const [customImage, setCustomImage] = useState(() => {
-    if (typeof window === 'undefined') return '';
-    return localStorage.getItem(IMAGE_KEY) || '';
-  });
+  const fetchBanner = useCallback(async () => {
+    try {
+      const { data, error } = await supabase
+        .from(TABLE)
+        .select('story_title, image_url, is_enabled')
+        .eq('id', 1)
+        .maybeSingle();
 
-  const updateTitle = useCallback((value: string) => {
-    setCustomTitle(value);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(TITLE_KEY, value);
+      if (error) throw error;
+
+      if (data) {
+        setSettings({
+          storyTitle: data.story_title || '',
+          imageUrl: data.image_url || '',
+          isEnabled: data.is_enabled !== false,
+        });
+      }
+    } catch (error) {
+      console.error('Featured banner loading error:', error);
+    } finally {
+      setLoading(false);
     }
   }, []);
 
-  const updateImage = useCallback((value: string) => {
-    setCustomImage(value);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(IMAGE_KEY, value);
-    }
-  }, []);
+  useEffect(() => {
+    fetchBanner();
+
+    const channel = supabase
+      .channel('home-featured-banner-live')
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: TABLE,
+        },
+        () => {
+          fetchBanner();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [fetchBanner]);
+
+  const saveBanner = useCallback(
+    async (storyTitle: string, imageUrl: string, isEnabled: boolean) => {
+      const { error } = await supabase
+        .from(TABLE)
+        .upsert(
+          {
+            id: 1,
+            story_title: storyTitle.trim(),
+            image_url: imageUrl.trim(),
+            is_enabled: isEnabled,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'id' }
+        );
+
+      if (error) throw error;
+
+      setSettings({
+        storyTitle: storyTitle.trim(),
+        imageUrl: imageUrl.trim(),
+        isEnabled,
+      });
+    },
+    []
+  );
 
   return {
-    customTitle,
-    customImage,
-    updateTitle,
-    updateImage,
+    ...settings,
+    loading,
+    saveBanner,
+    refreshBanner: fetchBanner,
   };
 };
