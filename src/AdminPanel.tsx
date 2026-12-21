@@ -8,6 +8,7 @@ import { BooksManagementTab } from './components/admin/BooksManagementTab';
 import { AdminUsersTab } from './components/AdminUsersTab';
 import { AdminManageTab } from './components/AdminManageTab';
 import { AdminLaunchAdsTab } from './components/AdminLaunchAdsTab';
+import { useFeaturedBanner } from './hooks/useFeaturedBanner';
 
 interface AdminPanelProps {
   stories: any[];
@@ -34,17 +35,34 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [activeAdminTab, setActiveAdminTab] =
     useState<AdminTab>('episode');
 
-  const [featuredTitle, setFeaturedTitle] = useState(
-    localStorage.getItem('storyvoid_featured_title') || ''
-  );
+  const {
+    storyTitle,
+    imageUrl,
+    isEnabled,
+    loading: bannerLoading,
+    saveBanner,
+  } = useFeaturedBanner();
 
-  const [customBannerImg, setCustomBannerImg] = useState(
-    localStorage.getItem('storyvoid_custom_banner_image') || ''
-  );
+  const [featuredTitle, setFeaturedTitle] = useState('');
+  const [customBannerImg, setCustomBannerImg] = useState('');
+  const [isFeaturedEnabled, setIsFeaturedEnabled] = useState(true);
+  const [bannerInitialized, setBannerInitialized] = useState(false);
+  const [isSavingBanner, setIsSavingBanner] = useState(false);
 
-  const [isFeaturedEnabled, setIsFeaturedEnabled] = useState(
-    localStorage.getItem('storyvoid_featured_enabled') !== 'false'
-  );
+  React.useEffect(() => {
+    if (!bannerLoading && !bannerInitialized) {
+      setFeaturedTitle(storyTitle);
+      setCustomBannerImg(imageUrl);
+      setIsFeaturedEnabled(isEnabled);
+      setBannerInitialized(true);
+    }
+  }, [
+    bannerLoading,
+    bannerInitialized,
+    storyTitle,
+    imageUrl,
+    isEnabled,
+  ]);
 
   const [promoTitle, setPromoTitle] = useState(
     localStorage.getItem('storyvoid_promo_title') || ''
@@ -66,21 +84,31 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     new Set(stories.map((story) => story.title))
   );
 
-  // SAVE FEATURED BANNER
-  const handleSaveBanner = (e: React.FormEvent) => {
+  const handleSaveBanner = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    localStorage.setItem('storyvoid_featured_title', featuredTitle);
-    localStorage.setItem('storyvoid_custom_banner_image', customBannerImg);
-    localStorage.setItem(
-      'storyvoid_featured_enabled',
-      String(isFeaturedEnabled)
-    );
+    if (isSavingBanner) return;
 
-    setSuccessMessage('Featured banner updated successfully!');
+    try {
+      setIsSavingBanner(true);
+
+      await saveBanner(
+        featuredTitle,
+        customBannerImg,
+        isFeaturedEnabled
+      );
+
+      setSuccessMessage('Featured banner updated for all users!');
+    } catch (error: any) {
+      console.error('Featured banner save error:', error);
+      setSuccessMessage(
+        `Banner save failed: ${error?.message || 'Please try again.'}`
+      );
+    } finally {
+      setIsSavingBanner(false);
+    }
   };
 
-  // SAVE PROMOTIONAL BANNER
   const handleSavePromoBanner = (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -95,7 +123,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     setSuccessMessage('Promotional banner updated successfully!');
   };
 
-  // ADMIN TAB DESIGN
   const tabClass = (tab: AdminTab) =>
     `py-2 px-3 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer transition-all ${
       activeAdminTab === tab
@@ -105,87 +132,45 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   return (
     <div className="space-y-4 max-w-xl mx-auto px-3 pb-12">
-
-      {/* ADMIN HEADER */}
       <div className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 text-center shadow-lg">
         <h2 className="text-sm font-black text-orange-500 uppercase tracking-wider">
           🛠️ STORYVOID ADMIN COMMAND CENTER
         </h2>
-
         <p className="text-[10px] text-gray-400 mt-0.5">
           Manage your audio series, video series, books, featured banners & users
         </p>
       </div>
 
-      {/* ADMIN NAVIGATION */}
       <div className="flex overflow-x-auto space-x-2 pb-1 scrollbar-none">
-
-        <button
-          onClick={() => setActiveAdminTab('episode')}
-          className={tabClass('episode')}
-        >
+        <button onClick={() => setActiveAdminTab('episode')} className={tabClass('episode')}>
           + Episode
         </button>
-
-        <button
-          onClick={() => setActiveAdminTab('story')}
-          className={tabClass('story')}
-        >
+        <button onClick={() => setActiveAdminTab('story')} className={tabClass('story')}>
           + New Story
         </button>
-
-        <button
-          onClick={() => setActiveAdminTab('video')}
-          className={tabClass('video')}
-        >
+        <button onClick={() => setActiveAdminTab('video')} className={tabClass('video')}>
           🎬 Video
         </button>
-
-        <button
-          onClick={() => setActiveAdminTab('reads')}
-          className={tabClass('reads')}
-        >
+        <button onClick={() => setActiveAdminTab('reads')} className={tabClass('reads')}>
           📚 Books
         </button>
-
-        <button
-          onClick={() => setActiveAdminTab('banner')}
-          className={tabClass('banner')}
-        >
+        <button onClick={() => setActiveAdminTab('banner')} className={tabClass('banner')}>
           ⭐ Banner
         </button>
-
-        <button
-          onClick={() => setActiveAdminTab('promo')}
-          className={tabClass('promo')}
-        >
+        <button onClick={() => setActiveAdminTab('promo')} className={tabClass('promo')}>
           📢 Promo Ads
         </button>
-
-        <button
-          onClick={() => setActiveAdminTab('launch')}
-          className={tabClass('launch')}
-        >
+        <button onClick={() => setActiveAdminTab('launch')} className={tabClass('launch')}>
           🚀 Launch Ads
         </button>
-
-        <button
-          onClick={() => setActiveAdminTab('users')}
-          className={tabClass('users')}
-        >
+        <button onClick={() => setActiveAdminTab('users')} className={tabClass('users')}>
           👥 Users
         </button>
-
-        <button
-          onClick={() => setActiveAdminTab('manage')}
-          className={tabClass('manage')}
-        >
+        <button onClick={() => setActiveAdminTab('manage')} className={tabClass('manage')}>
           ⚙️ Manage
         </button>
-
       </div>
 
-      {/* ADD EPISODE */}
       {activeAdminTab === 'episode' && (
         <AddEpisodeTab
           stories={stories}
@@ -194,7 +179,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         />
       )}
 
-      {/* NEW STORY */}
       {activeAdminTab === 'story' && (
         <NewStoryTab
           fetchStories={fetchStories}
@@ -202,17 +186,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         />
       )}
 
-      {/* VIDEO MANAGEMENT */}
-      {activeAdminTab === 'video' && (
-        <VideoManagementTab />
-      )}
+      {activeAdminTab === 'video' && <VideoManagementTab />}
 
-      {/* BOOK MANAGEMENT */}
-      {activeAdminTab === 'reads' && (
-        <BooksManagementTab />
-      )}
-      
-      {/* FEATURED BANNER */}
+      {activeAdminTab === 'reads' && <BooksManagementTab />}
+
       {activeAdminTab === 'banner' && (
         <form
           onSubmit={handleSaveBanner}
@@ -227,7 +204,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <span className="text-[10px] text-gray-300 font-bold">
                 {isFeaturedEnabled ? '🟢 ON' : '🔴 OFF'}
               </span>
-
               <input
                 type="checkbox"
                 checked={isFeaturedEnabled}
@@ -237,50 +213,53 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             </label>
           </div>
 
-          <div>
-            <label className="text-[10px] text-gray-400">
-              Select Featured Story
-            </label>
+          {bannerLoading ? (
+            <p className="text-xs text-gray-400">Loading banner settings...</p>
+          ) : (
+            <>
+              <div>
+                <label className="text-[10px] text-gray-400">
+                  Select Featured Story
+                </label>
+                <select
+                  value={featuredTitle}
+                  onChange={(e) => setFeaturedTitle(e.target.value)}
+                  className="w-full bg-[#121017] border border-gray-800 rounded-xl p-2.5 text-xs text-white outline-none mt-1"
+                >
+                  <option value="">-- Choose Series --</option>
+                  {uniqueSeriesNames.map((name, idx) => (
+                    <option key={idx} value={name}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-            <select
-              value={featuredTitle}
-              onChange={(e) => setFeaturedTitle(e.target.value)}
-              className="w-full bg-[#121017] border border-gray-800 rounded-xl p-2.5 text-xs text-white outline-none mt-1"
-            >
-              <option value="">-- Choose Series --</option>
+              <div>
+                <label className="text-[10px] text-gray-400">
+                  Custom Banner Image URL (Optional)
+                </label>
+                <input
+                  type="text"
+                  placeholder="https://..."
+                  value={customBannerImg}
+                  onChange={(e) => setCustomBannerImg(e.target.value)}
+                  className="w-full bg-[#121017] border border-gray-800 rounded-xl p-2.5 text-xs text-white outline-none mt-1"
+                />
+              </div>
 
-              {uniqueSeriesNames.map((name, idx) => (
-                <option key={idx} value={name}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="text-[10px] text-gray-400">
-              Custom Banner Image URL (Optional)
-            </label>
-
-            <input
-              type="text"
-              placeholder="https://..."
-              value={customBannerImg}
-              onChange={(e) => setCustomBannerImg(e.target.value)}
-              className="w-full bg-[#121017] border border-gray-800 rounded-xl p-2.5 text-xs text-white outline-none mt-1"
-            />
-          </div>
-
-          <button
-            type="submit"
-            className="w-full bg-orange-500 hover:bg-orange-600 text-white font-bold py-2.5 rounded-xl text-xs shadow-lg cursor-pointer transition-all"
-          >
-            ✨ Save Featured Banner
-          </button>
+              <button
+                type="submit"
+                disabled={isSavingBanner}
+                className="w-full bg-orange-500 hover:bg-orange-600 disabled:opacity-60 text-white font-bold py-2.5 rounded-xl text-xs shadow-lg cursor-pointer transition-all"
+              >
+                {isSavingBanner ? 'Saving...' : '✨ Save Featured Banner'}
+              </button>
+            </>
+          )}
         </form>
       )}
 
-      {/* PROMO ADS */}
       {activeAdminTab === 'promo' && (
         <form
           onSubmit={handleSavePromoBanner}
@@ -295,7 +274,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <span className="text-[10px] text-gray-300 font-bold">
                 {isPromoEnabled ? '🟢 ON' : '🔴 OFF'}
               </span>
-
               <input
                 type="checkbox"
                 checked={isPromoEnabled}
@@ -338,17 +316,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         </form>
       )}
 
-      {/* LAUNCH ADS */}
-      {activeAdminTab === 'launch' && (
-        <AdminLaunchAdsTab />
-      )}
+      {activeAdminTab === 'launch' && <AdminLaunchAdsTab />}
 
-      {/* USERS */}
-      {activeAdminTab === 'users' && (
-        <AdminUsersTab />
-      )}
+      {activeAdminTab === 'users' && <AdminUsersTab />}
 
-      {/* MANAGE */}
       {activeAdminTab === 'manage' && (
         <AdminManageTab
           stories={stories}
@@ -356,10 +327,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           setSuccessMessage={setSuccessMessage}
         />
       )}
-
     </div>
   );
 };
 
 export default AdminPanel;
-          
