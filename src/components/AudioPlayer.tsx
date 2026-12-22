@@ -9,6 +9,7 @@ interface AudioPlayerProps {
   playPrev: () => void;
   audioRef?: React.RefObject<HTMLAudioElement | null>;
   activeTab: string;
+  openPlayerSignal: number;
 }
 
 export const AudioPlayer: React.FC<AudioPlayerProps> = ({
@@ -19,6 +20,7 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
   playPrev,
   audioRef,
   activeTab,
+  openPlayerSignal,
 }) => {
   const [isExpanded, setIsExpanded] = useState(false);
   const [isDismissed, setIsDismissed] = useState(false);
@@ -29,13 +31,20 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
     setIsExpanded(false);
   }, [activeTab]);
 
+  // Story page se same episode tap karne par main player kholo
+  useEffect(() => {
+    if (openPlayerSignal > 0) {
+      setIsDismissed(false);
+      setIsExpanded(true);
+    }
+  }, [openPlayerSignal]);
+
   useEffect(() => {
     const audio = audioRef?.current;
     if (!audio) return;
 
     const updateTime = () => setCurrentTime(audio.currentTime);
     const updateDuration = () => setDuration(audio.duration || 0);
-
     const handleAudioPlay = () => setIsDismissed(false);
 
     audio.addEventListener('timeupdate', updateTime);
@@ -144,7 +153,6 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
             10s↻
           </button>
 
-          {/* Close Button */}
           <button
             onClick={handleClose}
             aria-label="Close player"
@@ -158,8 +166,6 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
       {/* Expanded Player */}
       {isExpanded && (
         <div className="fixed inset-x-0 top-0 bottom-[52px] z-50 bg-[#0e0c12] text-white flex flex-col px-4 pt-4 pb-4 overflow-y-auto">
-
-          {/* Header */}
           <div className="relative flex items-center justify-between shrink-0 mb-3">
             <button
               onClick={() => setIsExpanded(false)}
@@ -182,7 +188,6 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
             <div className="w-10" />
           </div>
 
-          {/* Poster */}
           <div className="flex-1 min-h-0 flex flex-col justify-center">
             <div className="w-full aspect-square max-h-[55vh] mx-auto rounded-3xl overflow-hidden border border-white/15 shadow-2xl bg-[#17131c]">
               <img
@@ -192,7 +197,6 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
               />
             </div>
 
-            {/* Story Details */}
             <div className="text-center mt-3 shrink-0">
               <h2 className="text-lg font-bold text-white">
                 {currentPlayingEpisode.title}
@@ -204,7 +208,6 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
             </div>
           </div>
 
-          {/* Progress Bar */}
           <div className="shrink-0 mt-3 px-1">
             <input
               type="range"
@@ -221,7 +224,6 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
             </div>
           </div>
 
-          {/* Playback Controls */}
           <div className="shrink-0 flex items-center justify-center gap-4 mt-5">
             <button
               onClick={() => skipTime(-10)}
