@@ -49,25 +49,22 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
   const handleSeek = (e: React.ChangeEvent<HTMLInputElement>) => {
     const time = Number(e.target.value);
     setCurrentTime(time);
-
     if (audioRef?.current) {
       audioRef.current.currentTime = time;
     }
   };
 
-  const formatTime = (timeInSeconds: number) => {
-    if (isNaN(timeInSeconds)) return '0:00';
-
-    const minutes = Math.floor(timeInSeconds / 60);
-    const seconds = Math.floor(timeInSeconds % 60);
-
+  const formatTime = (time: number) => {
+    if (isNaN(time)) return '0:00';
+    const minutes = Math.floor(time / 60);
+    const seconds = Math.floor(time % 60);
     return `${minutes}:${seconds < 10 ? '0' : ''}${seconds}`;
   };
 
   const posterUrl =
     currentPlayingEpisode.poster_url ||
     currentPlayingEpisode.cover_url ||
-    'https://images.unsplash.com/photo-1509198397868-475647b2a1e5?w=1200';
+    'https://images.unsplash.com/photo-1509198397868-475647b2a1e5?w=800';
 
   return (
     <>
@@ -80,7 +77,6 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
           <div className="w-9 h-9 bg-orange-500/20 rounded-lg flex items-center justify-center text-orange-400 font-bold text-xs shrink-0">
             ▶
           </div>
-
           <div className="truncate">
             <h4 className="text-xs font-bold text-white truncate">
               {currentPlayingEpisode.episode_title || 'Playing Episode'}
@@ -95,136 +91,121 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
           className="flex items-center space-x-2 shrink-0"
           onClick={e => e.stopPropagation()}
         >
-          <button
-            onClick={() => skipTime(-10)}
-            className="bg-gray-800 hover:bg-gray-700 text-white p-1.5 rounded-lg text-[10px]"
-          >
+          <button onClick={() => skipTime(-10)}
+            className="bg-gray-800 text-white p-1.5 rounded-lg text-[10px]">
             ↺10s
           </button>
-
-          <button
-            onClick={togglePlayPause}
-            className="bg-orange-500 hover:bg-orange-600 text-white font-bold px-3 py-1.5 rounded-lg text-xs shadow-md"
-          >
+          <button onClick={togglePlayPause}
+            className="bg-orange-500 text-white font-bold px-3 py-1.5 rounded-lg text-xs">
             {isPlaying ? '⏸' : '▶'}
           </button>
-
-          <button
-            onClick={() => skipTime(10)}
-            className="bg-gray-800 hover:bg-gray-700 text-white p-1.5 rounded-lg text-[10px]"
-          >
+          <button onClick={() => skipTime(10)}
+            className="bg-gray-800 text-white p-1.5 rounded-lg text-[10px]">
             10s↻
           </button>
         </div>
       </div>
 
-      {/* Expanded Player */}
+      {/* Full Screen Player */}
       {isExpanded && (
-        <div className="fixed inset-x-0 top-0 bottom-[52px] z-50 bg-[#0e0c12] flex flex-col px-4 pt-5 pb-6 gap-4">
+        <div className="fixed inset-x-0 top-0 bottom-[52px] z-50 bg-[#0e0c12] text-white flex flex-col px-5 pt-5 pb-6 overflow-y-auto">
 
-          {/* Header and Back Button */}
-          <div className="relative z-20 flex items-center justify-between shrink-0">
+          {/* Header */}
+          <div className="relative flex items-center justify-between shrink-0 mb-5">
             <button
               onClick={() => setIsExpanded(false)}
-              className="flex items-center gap-2 px-4 py-3 rounded-full bg-[#24212c] border border-white/20 text-white font-bold text-sm shadow-lg active:scale-95"
+              className="w-12 h-12 rounded-full bg-[#1c1a24] border border-white/15 flex items-center justify-center text-3xl text-white shadow-lg"
             >
-              <span className="text-xl leading-none">←</span>
-              BACK
+              ←
             </button>
 
-            <div className="text-center flex-1 pl-3">
-              <span className="text-[10px] tracking-[3px] text-orange-400 uppercase font-bold">
-                Now Playing
-              </span>
-              <h3 className="text-sm font-bold text-white truncate">
-                {currentPlayingEpisode.title}
-              </h3>
+            <div className="absolute left-1/2 -translate-x-1/2 text-center">
+              <div className="text-orange-400 font-bold text-sm tracking-[3px]">
+                NOW PLAYING
+              </div>
+              <div className="text-gray-400 text-sm">
+                Audio Story
+              </div>
             </div>
 
-            <div className="w-[65px] shrink-0" />
+            <div className="w-12" />
           </div>
 
-          {/* Poster Area - Only this area has the image */}
-          <div className="relative flex-1 min-h-0 w-full overflow-hidden rounded-3xl border border-white/15 shadow-2xl bg-[#17131c]">
+          {/* Poster - Clear and Separate */}
+          <div className="flex-1 min-h-0 flex flex-col justify-center">
 
-            <img
-              src={posterUrl}
-              alt="Story Poster"
-              className="absolute inset-0 w-full h-full object-cover object-center"
-            />
+            <div className="w-full aspect-square max-h-[48vh] mx-auto rounded-3xl overflow-hidden border border-white/15 shadow-2xl bg-[#17131c]">
+              <img
+                src={posterUrl}
+                alt="Story Poster"
+                className="w-full h-full object-contain"
+              />
+            </div>
 
-            {/* Light overlay: keep poster visible */}
-            <div className="absolute inset-0 bg-black/20" />
-
-            <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-black/25" />
-
-            {/* Episode Information */}
-            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center text-center px-5">
-              <h2 className="text-2xl sm:text-3xl font-bold text-white drop-shadow-lg leading-snug">
-                {currentPlayingEpisode.episode_title || 'Playing Episode'}
+            {/* Story Details Below Poster */}
+            <div className="text-center mt-5 shrink-0">
+              <h2 className="text-2xl font-bold text-white">
+                {currentPlayingEpisode.title}
               </h2>
 
-              <p className="text-base font-semibold text-white mt-3 drop-shadow-lg">
-                {currentPlayingEpisode.title}
+              <h3 className="text-lg font-semibold text-orange-400 mt-1">
+                {currentPlayingEpisode.episode_title || 'Playing Episode'}
+              </h3>
+
+              <p className="text-sm text-gray-400 mt-2">
+                Audio Episode
               </p>
             </div>
           </div>
 
-          {/* Progress Bar */}
-          <div className="shrink-0 space-y-3 px-1">
+          {/* Progress */}
+          <div className="shrink-0 mt-5 space-y-3">
             <input
               type="range"
               min={0}
               max={duration || 100}
               value={currentTime}
               onChange={handleSeek}
-              className="w-full h-1.5 bg-gray-800 rounded-lg appearance-none cursor-pointer accent-orange-500"
+              className="w-full h-1.5 accent-orange-500 cursor-pointer"
             />
 
-            <div className="flex justify-between text-xs text-white font-semibold">
+            <div className="flex justify-between text-sm text-gray-400">
               <span>{formatTime(currentTime)}</span>
               <span>{formatTime(duration)}</span>
             </div>
           </div>
 
-          {/* Playback Controls */}
-          <div className="shrink-0 flex items-center justify-center gap-4 pb-1">
+          {/* Controls */}
+          <div className="shrink-0 flex items-center justify-center gap-4 mt-6">
 
             <button
               onClick={() => skipTime(-10)}
-              className="text-white text-xs font-semibold bg-gray-900 border border-white/15 px-3 py-3 rounded-xl"
+              className="bg-[#191c29] border border-white/10 rounded-full px-4 py-3 text-sm"
             >
               ↺ 10s
             </button>
 
-            <button
-              onClick={playPrev}
-              className="text-white text-xl px-1"
-            >
+            <button onClick={playPrev} className="text-2xl">
               ⏮
             </button>
 
             <button
               onClick={togglePlayPause}
-              className="w-16 h-16 bg-orange-500 hover:bg-orange-600 rounded-full flex items-center justify-center text-white text-2xl shadow-xl"
+              className="w-20 h-20 bg-orange-500 rounded-full flex items-center justify-center text-white text-3xl shadow-xl"
             >
               {isPlaying ? '⏸' : '▶'}
             </button>
 
-            <button
-              onClick={playNext}
-              className="text-white text-xl px-1"
-            >
+            <button onClick={playNext} className="text-2xl">
               ⏭
             </button>
 
             <button
               onClick={() => skipTime(10)}
-              className="text-white text-xs font-semibold bg-gray-900 border border-white/15 px-3 py-3 rounded-xl"
+              className="bg-[#191c29] border border-white/10 rounded-full px-4 py-3 text-sm"
             >
               10s ↻
             </button>
-
           </div>
         </div>
       )}
