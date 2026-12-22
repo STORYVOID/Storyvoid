@@ -31,7 +31,6 @@ export default function App() {
   const [selectedStoryTitle, setSelectedStoryTitle] = useState('');
   const [selectedGenreFilter, setSelectedGenreFilter] = useState('All');
 
-  // SHARED AD STATES
   const [adsWatched, setAdsWatched] = useState(0);
   const [adMessage, setAdMessage] = useState('');
   const [isClaimingReward, setIsClaimingReward] = useState(false);
@@ -81,7 +80,6 @@ export default function App() {
     setModalConfig({ isOpen: true, title, message, isSuccess });
   };
 
-  // FETCH DAILY AD COUNT
   const fetchAdRewardStatus = async (): Promise<number | null> => {
     try {
       const { data, error } = await supabase.rpc('get_ad_reward_status');
@@ -110,7 +108,6 @@ export default function App() {
     }
   };
 
-  // FETCH WALLET AND UNLOCKED EPISODES
   const fetchUserWallet = async (userId: string) => {
     try {
       const [walletRes, unlockedRes] = await Promise.all([
@@ -144,7 +141,6 @@ export default function App() {
     }
   };
 
-  // APPLY AUTH USER
   const applyAuthUser = async (user: any) => {
     if (!user) {
       setIsLoggedIn(false);
@@ -169,7 +165,6 @@ export default function App() {
     ]);
   };
 
-  // WAIT FOR SERVER-SIDE VERIFIED REWARD
   const waitForSsvReward = async (
     previousCount: number,
     previousCoins: number,
@@ -216,7 +211,6 @@ export default function App() {
     return false;
   };
 
-  // WATCH REWARDED AD WITH SSV
   const handleWatchAdClick = async () => {
     if (isClaimingReward || claimLockRef.current) return;
 
@@ -596,8 +590,6 @@ export default function App() {
 
     unlockedEpisodes,
 
-    // Banner fallback now comes from Supabase stories only.
-    // No device-specific featured banner localStorage values.
     bannerImage: series[0]?.poster_url || '',
 
     bannerTitle: series[0]?.title || 'Discover Amazing Stories',
@@ -611,7 +603,6 @@ export default function App() {
       }
     },
 
-    // SHARED DAILY AD SYSTEM
     onWatchAd: handleWatchAdClick,
     adsWatched,
     adMessage,
@@ -696,6 +687,7 @@ export default function App() {
           playNext={playNext}
           playPrev={playPrev}
           audioRef={audioRef}
+          activeTab={activeTab}
         />
       )}
 
