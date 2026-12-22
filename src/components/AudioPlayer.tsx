@@ -97,79 +97,81 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
         >
           <button
             onClick={() => skipTime(-10)}
-            className="bg-gray-800 hover:bg-gray-700 text-white p-1.5 rounded-lg text-[10px] cursor-pointer"
+            className="bg-gray-800 hover:bg-gray-700 text-white p-1.5 rounded-lg text-[10px]"
           >
             ↺10s
           </button>
 
           <button
             onClick={togglePlayPause}
-            className="bg-orange-500 hover:bg-orange-600 text-white font-bold px-3 py-1.5 rounded-lg text-xs cursor-pointer shadow-md"
+            className="bg-orange-500 hover:bg-orange-600 text-white font-bold px-3 py-1.5 rounded-lg text-xs shadow-md"
           >
             {isPlaying ? '⏸' : '▶'}
           </button>
 
           <button
             onClick={() => skipTime(10)}
-            className="bg-gray-800 hover:bg-gray-700 text-white p-1.5 rounded-lg text-[10px] cursor-pointer"
+            className="bg-gray-800 hover:bg-gray-700 text-white p-1.5 rounded-lg text-[10px]"
           >
             10s↻
           </button>
         </div>
       </div>
 
-      {/* Full Screen Player */}
+      {/* Expanded Player */}
       {isExpanded && (
-        <div className="fixed inset-x-0 top-0 bottom-[52px] z-50 flex flex-col justify-between py-6 px-6 overflow-y-auto bg-[#0e0c12] isolate">
+        <div className="fixed inset-x-0 top-0 bottom-[52px] z-50 bg-[#0e0c12] flex flex-col px-4 pt-5 pb-6 gap-4">
 
-          {/* Full Screen Poster Background */}
-          <img
-            src={posterUrl}
-            alt=""
-            aria-hidden="true"
-            className="absolute inset-0 w-full h-full object-cover object-center"
-          />
-
-          {/* Dark Overlay for Readability */}
-          <div className="absolute inset-0 bg-[#0e0c12]/65" />
-
-          <div className="absolute inset-0 bg-gradient-to-b from-[#0e0c12]/80 via-[#0e0c12]/35 to-[#0e0c12]/90" />
-
-          {/* Header */}
-          <div className="relative z-10 flex justify-between items-center">
+          {/* Header and Back Button */}
+          <div className="relative z-20 flex items-center justify-between shrink-0">
             <button
               onClick={() => setIsExpanded(false)}
-              className="text-white hover:text-orange-300 text-xl px-3 py-1 rounded-full bg-gray-950/60 border border-white/15 cursor-pointer"
+              className="flex items-center gap-2 px-4 py-3 rounded-full bg-[#24212c] border border-white/20 text-white font-bold text-sm shadow-lg active:scale-95"
             >
-              ⌄
+              <span className="text-xl leading-none">←</span>
+              BACK
             </button>
 
-            <div className="text-center">
-              <span className="text-[10px] tracking-widest text-orange-400 uppercase font-semibold">
+            <div className="text-center flex-1 pl-3">
+              <span className="text-[10px] tracking-[3px] text-orange-400 uppercase font-bold">
                 Now Playing
               </span>
-
-              <h3 className="text-xs font-bold text-white truncate max-w-[200px]">
+              <h3 className="text-sm font-bold text-white truncate">
                 {currentPlayingEpisode.title}
               </h3>
             </div>
 
-            <div className="w-8" />
+            <div className="w-[65px] shrink-0" />
           </div>
 
-          {/* Episode Details */}
-          <div className="relative z-10 flex flex-col items-center justify-center flex-1 text-center px-4 py-8">
-            <h2 className="text-xl sm:text-2xl font-bold text-white tracking-wide drop-shadow-lg">
-              {currentPlayingEpisode.episode_title || 'Playing Episode'}
-            </h2>
+          {/* Poster Area - Only this area has the image */}
+          <div className="relative flex-1 min-h-0 w-full overflow-hidden rounded-3xl border border-white/15 shadow-2xl bg-[#17131c]">
 
-            <p className="text-sm text-gray-200 mt-2 drop-shadow-lg">
-              {currentPlayingEpisode.title}
-            </p>
+            <img
+              src={posterUrl}
+              alt="Story Poster"
+              className="absolute inset-0 w-full h-full object-cover object-center"
+            />
+
+            {/* Light overlay: keep poster visible */}
+            <div className="absolute inset-0 bg-black/20" />
+
+            <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-black/25" />
+
+            {/* Episode Information */}
+            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center text-center px-5">
+              <h2 className="text-2xl sm:text-3xl font-bold text-white drop-shadow-lg leading-snug">
+                {currentPlayingEpisode.episode_title || 'Playing Episode'}
+              </h2>
+
+              <p className="text-base font-semibold text-white mt-3 drop-shadow-lg">
+                {currentPlayingEpisode.title}
+              </p>
+            </div>
           </div>
 
           {/* Progress Bar */}
-          <div className="relative z-10 space-y-2 px-2">
+          <div className="shrink-0 space-y-3 px-1">
             <input
               type="range"
               min={0}
@@ -179,52 +181,50 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
               className="w-full h-1.5 bg-gray-800 rounded-lg appearance-none cursor-pointer accent-orange-500"
             />
 
-            <div className="flex justify-between text-[11px] text-white/85 font-medium">
+            <div className="flex justify-between text-xs text-white font-semibold">
               <span>{formatTime(currentTime)}</span>
               <span>{formatTime(duration)}</span>
             </div>
           </div>
 
           {/* Playback Controls */}
-          <div className="relative z-10 space-y-4 pb-2 pt-5">
-            <div className="flex items-center justify-center space-x-4">
+          <div className="shrink-0 flex items-center justify-center gap-4 pb-1">
 
-              <button
-                onClick={() => skipTime(-10)}
-                className="text-white hover:text-orange-300 text-xs font-medium bg-gray-950/65 border border-white/15 px-3 py-2.5 rounded-xl cursor-pointer transition-all shadow-md"
-              >
-                ↺ 10s
-              </button>
+            <button
+              onClick={() => skipTime(-10)}
+              className="text-white text-xs font-semibold bg-gray-900 border border-white/15 px-3 py-3 rounded-xl"
+            >
+              ↺ 10s
+            </button>
 
-              <button
-                onClick={playPrev}
-                className="text-white hover:text-orange-400 text-sm p-2 cursor-pointer"
-              >
-                ⏮
-              </button>
+            <button
+              onClick={playPrev}
+              className="text-white text-xl px-1"
+            >
+              ⏮
+            </button>
 
-              <button
-                onClick={togglePlayPause}
-                className="w-14 h-14 bg-orange-500 hover:bg-orange-600 rounded-full flex items-center justify-center text-white text-xl shadow-xl cursor-pointer transition-all"
-              >
-                {isPlaying ? '⏸' : '▶'}
-              </button>
+            <button
+              onClick={togglePlayPause}
+              className="w-16 h-16 bg-orange-500 hover:bg-orange-600 rounded-full flex items-center justify-center text-white text-2xl shadow-xl"
+            >
+              {isPlaying ? '⏸' : '▶'}
+            </button>
 
-              <button
-                onClick={playNext}
-                className="text-white hover:text-orange-400 text-sm p-2 cursor-pointer"
-              >
-                ⏭
-              </button>
+            <button
+              onClick={playNext}
+              className="text-white text-xl px-1"
+            >
+              ⏭
+            </button>
 
-              <button
-                onClick={() => skipTime(10)}
-                className="text-white hover:text-orange-300 text-xs font-medium bg-gray-950/65 border border-white/15 px-3 py-2.5 rounded-xl cursor-pointer transition-all shadow-md"
-              >
-                10s ↻
-              </button>
+            <button
+              onClick={() => skipTime(10)}
+              className="text-white text-xs font-semibold bg-gray-900 border border-white/15 px-3 py-3 rounded-xl"
+            >
+              10s ↻
+            </button>
 
-            </div>
           </div>
         </div>
       )}
