@@ -21,10 +21,10 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
   activeTab,
 }) => {
   const [isExpanded, setIsExpanded] = useState(false);
+  const [isDismissed, setIsDismissed] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
 
-  // Close expanded player automatically when changing tabs.
   useEffect(() => {
     setIsExpanded(false);
   }, [activeTab]);
@@ -36,16 +36,25 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
     const updateTime = () => setCurrentTime(audio.currentTime);
     const updateDuration = () => setDuration(audio.duration || 0);
 
+    const handleAudioPlay = () => setIsDismissed(false);
+
     audio.addEventListener('timeupdate', updateTime);
     audio.addEventListener('loadedmetadata', updateDuration);
+    audio.addEventListener('play', handleAudioPlay);
 
     return () => {
       audio.removeEventListener('timeupdate', updateTime);
       audio.removeEventListener('loadedmetadata', updateDuration);
+      audio.removeEventListener('play', handleAudioPlay);
     };
   }, [audioRef]);
 
-  if (!currentPlayingEpisode) return null;
+  useEffect(() => {
+    setIsDismissed(false);
+    setIsExpanded(false);
+  }, [currentPlayingEpisode?.id]);
+
+  if (!currentPlayingEpisode || isDismissed) return null;
 
   const skipTime = (seconds: number) => {
     if (audioRef?.current) {
@@ -60,6 +69,17 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
     if (audioRef?.current) {
       audioRef.current.currentTime = time;
     }
+  };
+
+  const handleClose = (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+
+    if (isPlaying) {
+      togglePlayPause();
+    }
+
+    setIsExpanded(false);
+    setIsDismissed(true);
   };
 
   const formatTime = (time: number) => {
@@ -92,6 +112,7 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
             <h4 className="text-xs font-bold text-white truncate">
               {currentPlayingEpisode.episode_title || 'Playing Episode'}
             </h4>
+
             <p className="text-[10px] text-gray-400 truncate">
               {currentPlayingEpisode.title}
             </p>
@@ -122,6 +143,15 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
           >
             10s↻
           </button>
+
+          {/* Close Button */}
+          <button
+            onClick={handleClose}
+            aria-label="Close player"
+            className="w-7 h-7 rounded-full bg-[#292431] border border-white/15 text-white text-sm font-bold flex items-center justify-center hover:bg-red-600 transition-colors"
+          >
+            ✕
+          </button>
         </div>
       </div>
 
@@ -143,6 +173,7 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
               <div className="text-orange-400 font-bold text-xs tracking-[3px]">
                 NOW PLAYING
               </div>
+
               <div className="text-white font-extrabold text-sm tracking-[2px] mt-1">
                 STORYVOID
               </div>
