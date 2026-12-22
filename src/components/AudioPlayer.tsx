@@ -8,6 +8,7 @@ interface AudioPlayerProps {
   playNext: () => void;
   playPrev: () => void;
   audioRef?: React.RefObject<HTMLAudioElement | null>;
+  activeTab: string;
 }
 
 export const AudioPlayer: React.FC<AudioPlayerProps> = ({
@@ -17,10 +18,16 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
   playNext,
   playPrev,
   audioRef,
+  activeTab,
 }) => {
   const [isExpanded, setIsExpanded] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
+
+  // Close expanded player automatically when changing tabs.
+  useEffect(() => {
+    setIsExpanded(false);
+  }, [activeTab]);
 
   useEffect(() => {
     const audio = audioRef?.current;
@@ -124,7 +131,6 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
 
           {/* Header */}
           <div className="relative flex items-center justify-between shrink-0 mb-3">
-
             <button
               onClick={() => setIsExpanded(false)}
               aria-label="Back"
@@ -147,7 +153,6 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
 
           {/* Poster */}
           <div className="flex-1 min-h-0 flex flex-col justify-center">
-
             <div className="w-full aspect-square max-h-[55vh] mx-auto rounded-3xl overflow-hidden border border-white/15 shadow-2xl bg-[#17131c]">
               <img
                 src={posterUrl}
@@ -185,9 +190,8 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
             </div>
           </div>
 
-          {/* Compact Playback Controls */}
+          {/* Playback Controls */}
           <div className="shrink-0 flex items-center justify-center gap-4 mt-5">
-
             <button
               onClick={() => skipTime(-10)}
               className="bg-[#191c29] border border-white/10 rounded-full px-3 py-2 text-[11px] font-semibold"
@@ -225,7 +229,6 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
             >
               10s ↻
             </button>
-
           </div>
         </div>
       )}
