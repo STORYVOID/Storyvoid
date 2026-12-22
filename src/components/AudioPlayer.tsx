@@ -118,32 +118,34 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
         </div>
       </div>
 
-      {/* Full Screen Player */}
+      {/* Expanded Player */}
       {isExpanded && (
         <div className="fixed inset-x-0 top-0 bottom-[52px] z-50 bg-[#0e0c12] text-white flex flex-col px-4 pt-4 pb-4 overflow-y-auto">
 
           {/* Header */}
           <div className="relative flex items-center justify-between shrink-0 mb-3">
+
             <button
               onClick={() => setIsExpanded(false)}
-              className="w-10 h-10 rounded-full bg-[#1c1a24] border border-white/15 flex items-center justify-center text-2xl text-white"
+              aria-label="Back"
+              className="w-10 h-10 rounded-full bg-[#1c1a24] border border-white/15 flex items-center justify-center text-white text-2xl font-black"
             >
-              ←
+              <span className="scale-x-110">←</span>
             </button>
 
             <div className="absolute left-1/2 -translate-x-1/2 text-center">
               <div className="text-orange-400 font-bold text-xs tracking-[3px]">
                 NOW PLAYING
               </div>
-              <div className="text-gray-400 text-xs">
-                Audio Story
+              <div className="text-white font-extrabold text-sm tracking-[2px] mt-1">
+                STORYVOID
               </div>
             </div>
 
             <div className="w-10" />
           </div>
 
-          {/* Bigger Poster */}
+          {/* Poster */}
           <div className="flex-1 min-h-0 flex flex-col justify-center">
 
             <div className="w-full aspect-square max-h-[55vh] mx-auto rounded-3xl overflow-hidden border border-white/15 shadow-2xl bg-[#17131c]">
@@ -154,7 +156,7 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
               />
             </div>
 
-            {/* Compact Story Details */}
+            {/* Story Details */}
             <div className="text-center mt-3 shrink-0">
               <h2 className="text-lg font-bold text-white">
                 {currentPlayingEpisode.title}
@@ -163,67 +165,67 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
               <h3 className="text-sm font-semibold text-orange-400 mt-1">
                 {currentPlayingEpisode.episode_title || 'Playing Episode'}
               </h3>
-
-              <p className="text-xs text-gray-400 mt-1">
-                Audio Episode
-              </p>
             </div>
           </div>
 
-          {/* Progress */}
-          <div className="shrink-0 mt-3 space-y-2">
+          {/* Progress Bar */}
+          <div className="shrink-0 mt-3 px-1">
             <input
               type="range"
               min={0}
               max={duration || 100}
               value={currentTime}
               onChange={handleSeek}
-              className="w-full h-1.5 accent-orange-500 cursor-pointer"
+              className="w-full h-1 accent-orange-500 cursor-pointer"
             />
 
-            <div className="flex justify-between text-xs text-gray-400">
+            <div className="flex justify-between text-xs text-gray-400 mt-2">
               <span>{formatTime(currentTime)}</span>
               <span>{formatTime(duration)}</span>
             </div>
           </div>
 
           {/* Compact Playback Controls */}
-          <div className="shrink-0 flex items-center justify-center gap-3 mt-4">
+          <div className="shrink-0 flex items-center justify-center gap-4 mt-5">
 
             <button
               onClick={() => skipTime(-10)}
-              className="bg-[#191c29] border border-white/10 rounded-full px-3 py-2 text-xs"
+              className="bg-[#191c29] border border-white/10 rounded-full px-3 py-2 text-[11px] font-semibold"
             >
               ↺ 10s
             </button>
 
             <button
               onClick={playPrev}
-              className="text-xl"
+              aria-label="Previous episode"
+              className="text-white text-lg px-1"
             >
               ⏮
             </button>
 
             <button
               onClick={togglePlayPause}
-              className="w-16 h-16 bg-orange-500 rounded-full flex items-center justify-center text-white text-2xl shadow-xl"
+              aria-label={isPlaying ? 'Pause' : 'Play'}
+              className="w-14 h-14 bg-orange-500 rounded-full flex items-center justify-center text-white text-xl shadow-xl"
             >
               {isPlaying ? '⏸' : '▶'}
             </button>
 
             <button
               onClick={playNext}
-              className="text-xl"
+              aria-label="Next episode"
+              className="text-white text-lg px-1"
             >
               ⏭
             </button>
 
             <button
               onClick={() => skipTime(10)}
-              className="bg-[#191c29] border border-white/10 rounded-full px-3 py-2 text-xs"
+              className="bg-[#191c29] border border-white/10 rounded-full px-3 py-2 text-[11px] font-semibold"
             >
               10s ↻
             </button>
+
           </div>
         </div>
       )}
