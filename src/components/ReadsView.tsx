@@ -227,7 +227,7 @@ export const ReadsView: React.FC<Props> = ({
     setUnlocked(unlockMap);
     setMusic((musicResult.data || []) as Music[]);
   };
-
+  
   const openChapter = async (chapter: Chapter) => {
     setMessage('');
 
