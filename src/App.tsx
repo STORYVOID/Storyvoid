@@ -50,6 +50,9 @@ export default function App() {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
 
+  // Same episode dobara tap hone par player open karne ka signal
+  const [openPlayerSignal, setOpenPlayerSignal] = useState(0);
+
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [userEmail, setUserEmail] = useState('');
   const [isAdmin, setIsAdmin] = useState(false);
@@ -481,18 +484,12 @@ export default function App() {
       if (!unlocked) return;
     }
 
+    // Same episode dobara tap hua to pause/play ke bajaye main player kholo
     if (
       currentPlayingEpisode?.id === episode.id &&
       audioRef.current
     ) {
-      if (audioRef.current.paused) {
-        audioRef.current.play();
-        setIsPlaying(true);
-      } else {
-        audioRef.current.pause();
-        setIsPlaying(false);
-      }
-
+      setOpenPlayerSignal(prev => prev + 1);
       return;
     }
 
@@ -688,6 +685,7 @@ export default function App() {
           playPrev={playPrev}
           audioRef={audioRef}
           activeTab={activeTab}
+          openPlayerSignal={openPlayerSignal}
         />
       )}
 
