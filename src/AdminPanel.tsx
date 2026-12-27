@@ -8,6 +8,7 @@ import { AdminUsersTab } from './components/AdminUsersTab';
 import { AdminManageTab } from './components/AdminManageTab';
 import { AdminLaunchAdsTab } from './components/AdminLaunchAdsTab';
 import { useFeaturedBanner } from './hooks/useFeaturedBanner';
+import { supabase } from './supabaseClient';
 
 interface AdminPanelProps {
   stories: any[];
@@ -41,6 +42,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
   const [featuredTitle, setFeaturedTitle] = useState('');
   const [customBannerImg, setCustomBannerImg] = useState('');
+  const [bannerImageFile, setBannerImageFile] = useState<File | null>(null);
+  const [promoImageFile, setPromoImageFile] = useState<File | null>(null);
   const [isFeaturedEnabled, setIsFeaturedEnabled] = useState(true);
   const [bannerInitialized, setBannerInitialized] = useState(false);
   const [isSavingBanner, setIsSavingBanner] = useState(false);
@@ -87,11 +90,18 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     try {
       setIsSavingBanner(true);
 
-      await saveBanner(
-        featuredTitle,
-        customBannerImg,
-        isFeaturedEnabled
-      );
+      let finalBannerUrl = customBannerImg.trim();
+      if (bannerImageFile) {
+        if (!bannerImageFile.type.startsWith('image/')) throw new Error('Valid banner image select karo.');
+        const ext = bannerImageFile.name.split('.').pop()?.toLowerCase() || 'jpg';
+        const path = `admin-banners/featured-${Date.now()}.${ext}`;
+        const { error } = await supabase.storage.from('Episode').upload(path, bannerImageFile, { contentType: bannerImageFile.type, upsert: false });
+        if (error) throw error;
+        finalBannerUrl = supabase.storage.from('Episode').getPublicUrl(path).data.publicUrl;
+      }
+      await saveBanner(featuredTitle, finalBannerUrl, isFeaturedEnabled);
+      setCustomBannerImg(finalBannerUrl);
+      setBannerImageFile(null);
 
       setSuccessMessage('Featured banner updated for all users!');
     } catch (error: any) {
@@ -107,15 +117,29 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const handleSavePromoBanner = (e: React.FormEvent) => {
     e.preventDefault();
 
-    localStorage.setItem('storyvoid_promo_title', promoTitle);
-    localStorage.setItem('storyvoid_promo_media', promoMediaUrl);
+    const persistPromo = async () => {
+      let finalPromoUrl = promoMediaUrl.trim();
+      if (promoImageFile) {
+        if (!promoImageFile.type.startsWith('image/')) throw new Error('Valid promo image select karo.');
+        const ext = promoImageFile.name.split('.').pop()?.toLowerCase() || 'jpg';
+        const path = `admin-banners/promo-${Date.now()}.${ext}`;
+        const { error } = await supabase.storage.from('Episode').upload(path, promoImageFile, { contentType: promoImageFile.type, upsert: false });
+        if (error) throw error;
+        finalPromoUrl = supabase.storage.from('Episode').getPublicUrl(path).data.publicUrl;
+      }
+      localStorage.setItem('storyvoid_promo_title', promoTitle);
+      localStorage.setItem('storyvoid_promo_media', finalPromoUrl);
+      setPromoMediaUrl(finalPromoUrl);
+      setPromoImageFile(null);
     localStorage.setItem('storyvoid_promo_link', promoLink);
     localStorage.setItem(
       'storyvoid_promo_enabled',
       String(isPromoEnabled)
     );
 
-    setSuccessMessage('Promotional banner updated successfully!');
+      setSuccessMessage('Promotional banner updated successfully!');
+    };
+    persistPromo().catch((error: any) => setSuccessMessage(`Promo save failed: ${error?.message || 'Please try again.'}`));
   };
 
   const goHome = () => setActiveSection('home');
@@ -447,13 +471,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   ))}
                 </select>
 
-                <input
-                  type="text"
-                  placeholder="Custom Banner Image URL"
-                  value={customBannerImg}
-                  onChange={e => setCustomBannerImg(e.target.value)}
-                  className="w-full bg-[#121017] border border-gray-800 rounded-xl p-2.5 text-xs text-white"
-                />
+                <input type="url" placeholder="Custom Banner Image URL (https://...)" value={customBannerImg} onChange={e => { setCustomBannerImg(e.target.value); if (e.target.value) setBannerImageFile(null); }} className="w-full bg-[#121017] border border-gray-800 rounded-xl p-2.5 text-xs text-white" />
+                <p className="text-center text-[10px] text-gray-500">— OR DIRECT UPLOAD —</p>
+                <input type="file" accept="image/*" onChange={e => setBannerImageFile(e.target.files?.[0] || null)} className="w-full text-xs text-gray-300" />
+                {bannerImageFile && <p className="text-[10px] text-orange-400">Selected: {bannerImageFile.name}</p>}
 
                 <button
                   type="submit"
@@ -499,13 +520,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               className="w-full bg-[#121017] border border-gray-800 rounded-xl p-2.5 text-xs text-white"
             />
 
-            <input
-              type="text"
-              placeholder="Poster / image URL"
-              value={promoMediaUrl}
-              onChange={e => setPromoMediaUrl(e.target.value)}
-              className="w-full bg-[#121017] border border-gray-800 rounded-xl p-2.5 text-xs text-white"
-            />
+            <input type="url" placeholder="Poster / image URL (https://...)" value={promoMediaUrl} onChange={e => { setPromoMediaUrl(e.target.value); if (e.target.value) setPromoImageFile(null); }} className="w-full bg-[#121017] border border-gray-800 rounded-xl p-2.5 text-xs text-white" />
+            <p className="text-center text-[10px] text-gray-500">— OR DIRECT UPLOAD —</p>
+            <input type="file" accept="image/*" onChange={e => setPromoImageFile(e.target.files?.[0] || null)} className="w-full text-xs text-gray-300" />
+            {promoImageFile && <p className="text-[10px] text-orange-400">Selected: {promoImageFile.name}</p>}
 
             <input
               type="text"
