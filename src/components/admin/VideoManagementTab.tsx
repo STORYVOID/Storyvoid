@@ -657,8 +657,20 @@ export const VideoManagementTab: React.FC = () => {
   
           <div className="border border-dashed border-orange-500/50 rounded-xl p-3 space-y-2">
             <label className="text-[10px] text-gray-400 block">
-              Series Poster — gallery se upload
+              Series Poster — URL ya direct upload
             </label>
+
+            <input
+              type="url"
+              value={posterUrl}
+              onChange={e => {
+                setPosterUrl(e.target.value);
+                if (e.target.value) setPosterFile(null);
+              }}
+              placeholder="Paste poster image URL (https://...)"
+              className={inputClass}
+            />
+            <p className="text-center text-[10px] text-gray-500">— OR DIRECT UPLOAD —</p>
   
             <input
               ref={posterInputRef}
