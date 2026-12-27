@@ -672,7 +672,6 @@ export const BooksManagementTab: React.FC = () => {
 
           {workflowMode === 'new' && (
             <form onSubmit={saveBook} className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 space-y-3">
-              <button type="button" onClick={() => { setWorkflowMode('manage'); resetBookForm(); }} className="text-xs text-orange-400 font-bold">← Back</button>
               <h3 className="text-sm font-bold text-orange-400">➕ CREATE NEW BOOK</h3>
               <input className={inputClass} value={bookTitle} onChange={e => setBookTitle(e.target.value)} placeholder="Book title" required />
               <select className={inputClass} value={genre} onChange={e => setGenre(e.target.value)}>
@@ -692,7 +691,6 @@ export const BooksManagementTab: React.FC = () => {
 
           {workflowMode === 'upload' && (
             <div className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 space-y-3">
-              <button type="button" onClick={() => setWorkflowMode('manage')} className="text-xs text-orange-400 font-bold">← Back</button>
               <h3 className="text-sm font-bold text-orange-400">🎵 UPLOAD CHAPTER</h3>
               <p className="text-xs text-gray-400">Pehle book select karo, phir usmein chapter aur pages add karo.</p>
               {books.map(book => (
