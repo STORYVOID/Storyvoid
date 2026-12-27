@@ -36,7 +36,9 @@ const musicSlots = [
   'Calm Piano'
 ];
 
-export const BooksManagementTab: React.FC = () => {
+interface BooksManagementTabProps { onBack: () => void; }
+
+export const BooksManagementTab: React.FC<BooksManagementTabProps> = ({ onBack }) => {
   const [books, setBooks] = useState<Book[]>([]);
   const [chapters, setChapters] = useState<Chapter[]>([]);
   const [pages, setPages] = useState<Page[]>([]);
@@ -625,8 +627,30 @@ export const BooksManagementTab: React.FC = () => {
     }
   };
 
+  const handleAdminBack = () => {
+    if (bookId) {
+      resetBookForm();
+      return;
+    }
+    if (workflowMode !== 'manage') {
+      setWorkflowMode('manage');
+      resetBookForm();
+      return;
+    }
+    onBack();
+  };
+
   return (
     <div className="space-y-4">
+      {!selectedBook && (
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-orange-400">Reads workspace</p>
+            <h3 className="mt-1 text-lg font-bold text-white">{workflowMode === 'manage' ? 'Books management' : workflowMode === 'new' ? 'Create a book' : 'Upload a chapter'}</h3>
+          </div>
+          <button type="button" onClick={handleAdminBack} className="rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2 text-xs font-semibold text-gray-300 hover:border-orange-400/40">← Back</button>
+        </div>
+      )}
       {message && (
         <div className="bg-[#201a25] border border-orange-500/40 text-orange-400 p-3 rounded-xl text-xs">
           {message}
