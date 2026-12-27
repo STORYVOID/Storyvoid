@@ -16,10 +16,8 @@ interface AdminPanelProps {
   setSuccessMessage: (msg: string) => void;
 }
 
-type AdminSection = 'home' | 'story' | 'reads' | 'video' |
-  'banner' | 'promo' | 'launch' | 'users' | 'manage';
-
-type StoryAction = 'new' | 'episode' | 'manage';
+type AdminSection = 'home' | 'story' | 'story-new' | 'story-episode' | 'story-manage' | 'reads' | 'video' | 'ads' | 'users';
+type AdsTab = 'banner' | 'promo' | 'launch';
 
 export const AdminPanel: React.FC<AdminPanelProps> = ({
   stories,
@@ -29,8 +27,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [activeSection, setActiveSection] =
     useState<AdminSection>('home');
 
-  const [storyAction, setStoryAction] =
-    useState<StoryAction>('new');
+  const [adsTab, setAdsTab] = useState<AdsTab>('banner');
 
   const {
     storyTitle,
@@ -143,250 +140,44 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   };
 
   const goHome = () => setActiveSection('home');
-
-  const openStory = (action: StoryAction) => {
-    setStoryAction(action);
-    setActiveSection('story');
-  };
-
-  const cardClass =
-    'w-full bg-[#16131c] border border-gray-800 rounded-2xl p-5 text-left flex items-center gap-4 hover:border-orange-500/60 transition-all';
-
-  const actionClass = (active: boolean) =>
-    `w-full rounded-xl p-4 text-left border transition-all ${
-      active
-        ? 'bg-orange-500/15 border-orange-500 text-white'
-        : 'bg-[#121017] border-gray-800 text-gray-300'
-    }`;
+  const goStory = () => setActiveSection('story');
 
   const renderBackButton = () => (
-    <button
-      type="button"
-      onClick={goHome}
-      className="text-xs font-bold text-orange-400"
-    >
-      ← Back to Admin Home
-    </button>
+    <button type="button" onClick={activeSection.startsWith('story-') ? goStory : goHome} className="text-xs font-bold text-orange-400">← Back</button>
   );
     return (
     <div className="space-y-4 max-w-xl mx-auto px-3 pb-12">
 
-      {/* ADMIN HEADER */}
-      <div className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 text-center shadow-lg">
-        <h2 className="text-sm font-black text-orange-500 uppercase tracking-wider">
-          🛠️ STORYVOID ADMIN
-        </h2>
-        <p className="text-[10px] text-gray-400 mt-1">
-          Content Management Center
-        </p>
+      {/* COMPACT ADMIN HEADER */}
+      <div className="flex items-center justify-between py-2">
+        <h2 className="text-base font-black text-orange-500">STORYVOID</h2>
+        {activeSection !== 'home' && <button type="button" onClick={activeSection.startsWith('story-') ? goStory : goHome} className="text-xs text-gray-400">← Back</button>}
       </div>
 
-      {/* MAIN HOME */}
+            {/* MAIN DASHBOARD */}
       {activeSection === 'home' && (
-        <>
-          <div>
-            <h3 className="text-xs font-black text-gray-300 uppercase mb-3">
-              Manage Your Content
-            </h3>
-
-            <div className="space-y-3">
-
-              <button
-                type="button"
-                onClick={() => openStory('new')}
-                className={cardClass}
-              >
-                <div className="w-12 h-12 rounded-xl bg-orange-500/15 flex items-center justify-center text-2xl">
-                  🎧
-                </div>
-                <div className="flex-1">
-                  <h3 className="text-sm font-black text-white">
-                    STORY
-                  </h3>
-                  <p className="text-[10px] text-gray-400 mt-1">
-                    Create stories, upload episodes and manage audio
-                  </p>
-                </div>
-                <span className="text-orange-400 text-xl">›</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveSection('reads')}
-                className={cardClass}
-              >
-                <div className="w-12 h-12 rounded-xl bg-orange-500/15 flex items-center justify-center text-2xl">
-                  📚
-                </div>
-                <div className="flex-1">
-                  <h3 className="text-sm font-black text-white">
-                    READS
-                  </h3>
-                  <p className="text-[10px] text-gray-400 mt-1">
-                    Create books, upload chapters and manage reads
-                  </p>
-                </div>
-                <span className="text-orange-400 text-xl">›</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveSection('video')}
-                className={cardClass}
-              >
-                <div className="w-12 h-12 rounded-xl bg-orange-500/15 flex items-center justify-center text-2xl">
-                  🎬
-                </div>
-                <div className="flex-1">
-                  <h3 className="text-sm font-black text-white">
-                    VIDEO
-                  </h3>
-                  <p className="text-[10px] text-gray-400 mt-1">
-                    Create video series, upload episodes and manage videos
-                  </p>
-                </div>
-                <span className="text-orange-400 text-xl">›</span>
-              </button>
-
-            </div>
-          </div>
-
-          <div className="pt-3 border-t border-gray-800">
-            <h3 className="text-xs font-black text-gray-400 uppercase mb-3">
-              Other Admin Tools
-            </h3>
-
-            <div className="grid grid-cols-2 gap-2">
-
-              <button
-                type="button"
-                onClick={() => setActiveSection('banner')}
-                className="bg-[#16131c] border border-gray-800 rounded-xl p-3 text-left"
-              >
-                <span className="text-lg">⭐</span>
-                <p className="text-xs font-bold text-white mt-1">
-                  Banner
-                </p>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveSection('promo')}
-                className="bg-[#16131c] border border-gray-800 rounded-xl p-3 text-left"
-              >
-                <span className="text-lg">📢</span>
-                <p className="text-xs font-bold text-white mt-1">
-                  Promo Ads
-                </p>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveSection('launch')}
-                className="bg-[#16131c] border border-gray-800 rounded-xl p-3 text-left"
-              >
-                <span className="text-lg">🚀</span>
-                <p className="text-xs font-bold text-white mt-1">
-                  Launch Ads
-                </p>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveSection('users')}
-                className="bg-[#16131c] border border-gray-800 rounded-xl p-3 text-left"
-              >
-                <span className="text-lg">👥</span>
-                <p className="text-xs font-bold text-white mt-1">
-                  Users
-                </p>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveSection('manage')}
-                className="bg-[#16131c] border border-gray-800 rounded-xl p-3 text-left col-span-2"
-              >
-                <span className="text-lg">⚙️</span>
-                <p className="text-xs font-bold text-white mt-1">
-                  Other Manage Settings
-                </p>
-              </button>
-
-            </div>
-          </div>
-        </>
-      )}
-
-      {/* STORY SECTION */}
-      {activeSection === 'story' && (
-        <div className="space-y-4">
-          {renderBackButton()}
-
-          <div className="bg-[#16131c] border border-gray-800 rounded-2xl p-4">
-            <h3 className="text-sm font-black text-orange-400">
-              🎧 STORY MANAGEMENT
-            </h3>
-            <p className="text-[10px] text-gray-400 mt-1">
-              All story options in one place
-            </p>
-          </div>
-
-          <div className="grid grid-cols-3 gap-2">
-            <button
-              type="button"
-              onClick={() => setStoryAction('new')}
-              className={actionClass(storyAction === 'new')}
-            >
-              <div className="text-xl mb-2">➕</div>
-              <p className="text-[10px] font-bold">New Story</p>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setStoryAction('episode')}
-              className={actionClass(storyAction === 'episode')}
-            >
-              <div className="text-xl mb-2">🎵</div>
-              <p className="text-[10px] font-bold">Upload Episode</p>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setStoryAction('manage')}
-              className={actionClass(storyAction === 'manage')}
-            >
-              <div className="text-xl mb-2">✏️</div>
-              <p className="text-[10px] font-bold">Edit / Manage</p>
-            </button>
-          </div>
-
-          {storyAction === 'new' && (
-            <NewStoryTab
-              fetchStories={fetchStories}
-              setSuccessMessage={setSuccessMessage}
-            />
-          )}
-
-          {storyAction === 'episode' && (
-            <AddEpisodeTab
-              stories={stories}
-              fetchStories={fetchStories}
-              setSuccessMessage={setSuccessMessage}
-            />
-          )}
-
-          {storyAction === 'manage' && (
-            <AdminManageTab
-              stories={stories}
-              fetchStories={fetchStories}
-              setSuccessMessage={setSuccessMessage}
-            />
-          )}
+        <div className="grid grid-cols-2 gap-3">
+          <button type="button" onClick={() => setActiveSection('story')} className="bg-[#16131c] border border-gray-800 rounded-xl p-4 text-left flex items-center gap-3 hover:border-orange-500/60"><span className="text-2xl">🎧</span><span className="text-sm font-bold text-white">Stories</span></button>
+          <button type="button" onClick={() => setActiveSection('reads')} className="bg-[#16131c] border border-gray-800 rounded-xl p-4 text-left flex items-center gap-3 hover:border-orange-500/60"><span className="text-2xl">📚</span><span className="text-sm font-bold text-white">Reads</span></button>
+          <button type="button" onClick={() => setActiveSection('video')} className="bg-[#16131c] border border-gray-800 rounded-xl p-4 text-left flex items-center gap-3 hover:border-orange-500/60"><span className="text-2xl">🎬</span><span className="text-sm font-bold text-white">Videos</span></button>
+          <button type="button" onClick={() => { setAdsTab('banner'); setActiveSection('ads'); }} className="bg-[#16131c] border border-gray-800 rounded-xl p-4 text-left flex items-center gap-3 hover:border-orange-500/60"><span className="text-2xl">🖼️</span><span className="text-sm font-bold text-white">Banners & Ads</span></button>
+          <button type="button" onClick={() => setActiveSection('users')} className="bg-[#16131c] border border-gray-800 rounded-xl p-4 text-left flex items-center gap-3 hover:border-orange-500/60 col-span-2"><span className="text-2xl">👥</span><span className="text-sm font-bold text-white">Users</span></button>
         </div>
       )}
 
-      {/* READS SECTION */}
+            {/* STORIES HUB */}
+      {activeSection === 'story' && (
+        <div className="grid grid-cols-1 gap-2">
+          <button type="button" onClick={() => setActiveSection('story-new')} className="w-full bg-[#16131c] border border-gray-800 rounded-xl p-4 text-left flex items-center justify-between"><span className="text-sm font-bold text-white">＋ New Story</span><span className="text-orange-400">›</span></button>
+          <button type="button" onClick={() => setActiveSection('story-episode')} className="w-full bg-[#16131c] border border-gray-800 rounded-xl p-4 text-left flex items-center justify-between"><span className="text-sm font-bold text-white">＋ Add Episode</span><span className="text-orange-400">›</span></button>
+          <button type="button" onClick={() => setActiveSection('story-manage')} className="w-full bg-[#16131c] border border-gray-800 rounded-xl p-4 text-left flex items-center justify-between"><span className="text-sm font-bold text-white">Manage Stories & Episodes</span><span className="text-orange-400">›</span></button>
+        </div>
+      )}
+      {activeSection === 'story-new' && <div className="space-y-3">{renderBackButton()}<NewStoryTab fetchStories={fetchStories} setSuccessMessage={setSuccessMessage} /></div>}
+      {activeSection === 'story-episode' && <div className="space-y-3">{renderBackButton()}<AddEpisodeTab stories={stories} fetchStories={fetchStories} setSuccessMessage={setSuccessMessage} /></div>}
+      {activeSection === 'story-manage' && <div className="space-y-3">{renderBackButton()}<AdminManageTab stories={stories} fetchStories={fetchStories} setSuccessMessage={setSuccessMessage} /></div>}
+
+            {/* READS SECTION */}
       {activeSection === 'reads' && (
         <div className="space-y-4">
           {renderBackButton()}
@@ -421,163 +212,41 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           <VideoManagementTab />
         </div>
       )}
-            {/* FEATURED BANNER */}
-      {activeSection === 'banner' && (
-        <div className="space-y-4">
-          {renderBackButton()}
-
-          <form
-            onSubmit={handleSaveBanner}
-            className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 space-y-3 shadow-lg"
-          >
-            <div className="flex justify-between items-center">
-              <h3 className="text-xs font-bold text-orange-400">
-                ⭐ HOME FEATURED BANNER
-              </h3>
-
-              <label className="flex items-center gap-2">
-                <span className="text-[10px] text-gray-300">
-                  {isFeaturedEnabled ? '🟢 ON' : '🔴 OFF'}
-                </span>
-                <input
-                  type="checkbox"
-                  checked={isFeaturedEnabled}
-                  onChange={e => setIsFeaturedEnabled(e.target.checked)}
-                  className="accent-orange-500"
-                />
-              </label>
-            </div>
-
-            {bannerLoading ? (
-              <p className="text-xs text-gray-400">
-                Loading banner settings...
-              </p>
-            ) : (
-              <>
-                <label className="text-[10px] text-gray-400">
-                  Select Featured Story
-                </label>
-
-                <select
-                  value={featuredTitle}
-                  onChange={e => setFeaturedTitle(e.target.value)}
-                  className="w-full bg-[#121017] border border-gray-800 rounded-xl p-2.5 text-xs text-white"
-                >
-                  <option value="">-- Choose Series --</option>
-                  {uniqueSeriesNames.map((name, idx) => (
-                    <option key={idx} value={name}>
-                      {name}
-                    </option>
-                  ))}
-                </select>
-
-                <input type="url" placeholder="Custom Banner Image URL (https://...)" value={customBannerImg} onChange={e => { setCustomBannerImg(e.target.value); if (e.target.value) setBannerImageFile(null); }} className="w-full bg-[#121017] border border-gray-800 rounded-xl p-2.5 text-xs text-white" />
-                <p className="text-center text-[10px] text-gray-500">— OR DIRECT UPLOAD —</p>
-                <input type="file" accept="image/*" onChange={e => setBannerImageFile(e.target.files?.[0] || null)} className="w-full text-xs text-gray-300" />
-                {bannerImageFile && <p className="text-[10px] text-orange-400">Selected: {bannerImageFile.name}</p>}
-
-                <button
-                  type="submit"
-                  disabled={isSavingBanner}
-                  className="w-full bg-orange-500 text-white font-bold py-2.5 rounded-xl text-xs disabled:opacity-60"
-                >
-                  {isSavingBanner ? 'Saving...' : 'Save Featured Banner'}
-                </button>
-              </>
-            )}
-          </form>
+            {/* ONE BANNERS & ADS LOCATION */}
+      {activeSection === 'ads' && (
+        <div className="space-y-3">
+          <div className="grid grid-cols-3 gap-2">
+            {(['banner', 'promo', 'launch'] as AdsTab[]).map(tab => <button key={tab} type="button" onClick={() => setAdsTab(tab)} className={`rounded-lg border px-2 py-3 text-[11px] font-bold capitalize ${adsTab === tab ? 'bg-orange-500 border-orange-500 text-white' : 'bg-[#16131c] border-gray-800 text-gray-400'}`}>{tab === 'banner' ? 'Banner' : tab === 'promo' ? 'Promo' : 'Launch Ads'}</button>)}
+          </div>
+          {adsTab === 'banner' && <form onSubmit={handleSaveBanner} className="bg-[#16131c] p-4 rounded-xl border border-gray-800 space-y-3">
+            <div className="flex justify-between items-center"><h3 className="text-xs font-bold text-orange-400">Featured Banner</h3><label className="flex items-center gap-2 text-[10px] text-gray-300">{isFeaturedEnabled ? 'ON' : 'OFF'}<input type="checkbox" checked={isFeaturedEnabled} onChange={e => setIsFeaturedEnabled(e.target.checked)} className="accent-orange-500" /></label></div>
+            {bannerLoading ? <p className="text-xs text-gray-400">Loading...</p> : <>
+              <select value={featuredTitle} onChange={e => setFeaturedTitle(e.target.value)} className="w-full bg-[#121017] border border-gray-800 rounded-lg p-3 text-xs text-white"><option value="">Choose story</option>{uniqueSeriesNames.map((name, idx) => <option key={idx} value={name}>{name}</option>)}</select>
+              <input type="url" placeholder="Image URL" value={customBannerImg} onChange={e => { setCustomBannerImg(e.target.value); if (e.target.value) setBannerImageFile(null); }} className="w-full bg-[#121017] border border-gray-800 rounded-lg p-3 text-xs text-white" />
+              <input type="file" accept="image/*" onChange={e => { setBannerImageFile(e.target.files?.[0] || null); if (e.target.files?.[0]) setCustomBannerImg(''); }} className="w-full text-xs text-gray-300" />
+              {bannerImageFile && <p className="text-[10px] text-orange-400">{bannerImageFile.name}</p>}
+              <button type="submit" disabled={isSavingBanner} className="w-full bg-orange-500 text-white font-bold py-3 rounded-lg text-xs disabled:opacity-60">{isSavingBanner ? 'Saving...' : 'Save'}</button>
+            </>}
+          </form>}
+          {adsTab === 'promo' && <form onSubmit={handleSavePromoBanner} className="bg-[#16131c] p-4 rounded-xl border border-gray-800 space-y-3">
+            <h3 className="text-xs font-bold text-orange-400">Promo Ads</h3>
+            <label className="flex items-center gap-2 text-xs text-gray-300"><input type="checkbox" checked={isPromoEnabled} onChange={e => setIsPromoEnabled(e.target.checked)} className="accent-orange-500" /> Enabled</label>
+            <input type="text" placeholder="Title" value={promoTitle} onChange={e => setPromoTitle(e.target.value)} className="w-full bg-[#121017] border border-gray-800 rounded-lg p-3 text-xs text-white" />
+            <input type="url" placeholder="Image URL" value={promoMediaUrl} onChange={e => { setPromoMediaUrl(e.target.value); if (e.target.value) setPromoImageFile(null); }} className="w-full bg-[#121017] border border-gray-800 rounded-lg p-3 text-xs text-white" />
+            <input type="file" accept="image/*" onChange={e => { setPromoImageFile(e.target.files?.[0] || null); if (e.target.files?.[0]) setPromoMediaUrl(''); }} className="w-full text-xs text-gray-300" />
+            {promoImageFile && <p className="text-[10px] text-orange-400">{promoImageFile.name}</p>}
+            <input type="text" placeholder="Destination link (optional)" value={promoLink} onChange={e => setPromoLink(e.target.value)} className="w-full bg-[#121017] border border-gray-800 rounded-lg p-3 text-xs text-white" />
+            <button type="submit" className="w-full bg-orange-500 text-white font-bold py-3 rounded-lg text-xs">Save</button>
+          </form>}
+          {adsTab === 'launch' && <AdminLaunchAdsTab />}
         </div>
       )}
 
-      {/* PROMO ADS */}
-      {activeSection === 'promo' && (
-        <div className="space-y-4">
-          {renderBackButton()}
-
-          <form
-            onSubmit={handleSavePromoBanner}
-            className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 space-y-3"
-          >
-            <h3 className="text-xs font-bold text-orange-400">
-              📢 PROMOTIONAL BANNER
-            </h3>
-
-            <label className="flex items-center gap-2 text-xs text-gray-300">
-              <input
-                type="checkbox"
-                checked={isPromoEnabled}
-                onChange={e => setIsPromoEnabled(e.target.checked)}
-                className="accent-orange-500"
-              />
-              Promotion Enabled
-            </label>
-
-            <input
-              type="text"
-              placeholder="Promotion title"
-              value={promoTitle}
-              onChange={e => setPromoTitle(e.target.value)}
-              className="w-full bg-[#121017] border border-gray-800 rounded-xl p-2.5 text-xs text-white"
-            />
-
-            <input type="url" placeholder="Poster / image URL (https://...)" value={promoMediaUrl} onChange={e => { setPromoMediaUrl(e.target.value); if (e.target.value) setPromoImageFile(null); }} className="w-full bg-[#121017] border border-gray-800 rounded-xl p-2.5 text-xs text-white" />
-            <p className="text-center text-[10px] text-gray-500">— OR DIRECT UPLOAD —</p>
-            <input type="file" accept="image/*" onChange={e => setPromoImageFile(e.target.files?.[0] || null)} className="w-full text-xs text-gray-300" />
-            {promoImageFile && <p className="text-[10px] text-orange-400">Selected: {promoImageFile.name}</p>}
-
-            <input
-              type="text"
-              placeholder="Destination link (optional)"
-              value={promoLink}
-              onChange={e => setPromoLink(e.target.value)}
-              className="w-full bg-[#121017] border border-gray-800 rounded-xl p-2.5 text-xs text-white"
-            />
-
-            <button
-              type="submit"
-              className="w-full bg-orange-500 text-white font-bold py-2.5 rounded-xl text-xs"
-            >
-              Save Promotional Banner
-            </button>
-          </form>
-        </div>
-      )}
-
-      {/* LAUNCH ADS */}
-      {activeSection === 'launch' && (
-        <div className="space-y-4">
-          {renderBackButton()}
-          <AdminLaunchAdsTab />
-        </div>
-      )}
-
-      {/* USERS */}
+            {/* USERS */}
       {activeSection === 'users' && (
         <div className="space-y-4">
           {renderBackButton()}
           <AdminUsersTab />
-        </div>
-      )}
-
-      {/* OTHER MANAGE */}
-      {activeSection === 'manage' && (
-        <div className="space-y-4">
-          {renderBackButton()}
-
-          <div className="bg-[#16131c] border border-gray-800 rounded-2xl p-4">
-            <h3 className="text-xs font-black text-orange-400">
-              ⚙️ OTHER MANAGEMENT
-            </h3>
-            <p className="text-[10px] text-gray-400 mt-1">
-              Existing additional management tools
-            </p>
-          </div>
-
-          <AdminManageTab
-            stories={stories}
-            fetchStories={fetchStories}
-            setSuccessMessage={setSuccessMessage}
-          />
         </div>
       )}
 
