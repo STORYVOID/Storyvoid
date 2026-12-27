@@ -93,8 +93,6 @@ export const AdminManageTab: React.FC<AdminManageTabProps> = ({ stories, fetchSt
       }
       setNewPosterFile(null);
 
-      if (error) throw error;
-
       setSuccessMessage('Series updated successfully!');
       setEditingStory(null);
       setSelectedSeriesTitle(null);
@@ -191,7 +189,7 @@ export const AdminManageTab: React.FC<AdminManageTabProps> = ({ stories, fetchSt
               <input type="url" value={newPosterUrl} onChange={e => { setNewPosterUrl(e.target.value); if (e.target.value) setNewPosterFile(null); }} className="w-full bg-[#16131c] border border-gray-800 rounded-xl p-2.5 text-xs text-white outline-none mt-1" placeholder="https://..." />
               <p className="text-center text-[10px] text-gray-500 mt-2">— OR DIRECT UPLOAD —</p>
               <input type="file" accept="image/*" onChange={e => setNewPosterFile(e.target.files?.[0] || null)} className="w-full text-xs text-gray-300 mt-2" />
-              {newPosterFile && <p className="text-[10px] text-orange-400 mt-1">Selected: {newPosterFile.name}</p>
+              {newPosterFile && <p className="text-[10px] text-orange-400 mt-1">Selected: {newPosterFile.name}</p>}
             </div>
           </div>
 
