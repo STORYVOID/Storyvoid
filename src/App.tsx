@@ -605,6 +605,8 @@ export default function App() {
     adMessage,
     isClaimingReward,
 
+    allStories: series,
+
     filteredStories:
       selectedGenreFilter === 'All'
         ? series
