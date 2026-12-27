@@ -66,7 +66,6 @@ export const HomeTab: React.FC<HomeTabProps> = ({
   const [promoMediaUrl, setPromoMediaUrl] = useState('');
   const [promoLink, setPromoLink] = useState('');
   const [isPromoEnabled, setIsPromoEnabled] = useState(true);
-  const [recentEpisode, setRecentEpisode] = useState<any>(null);
 
   useEffect(() => {
     try {
@@ -81,18 +80,6 @@ export const HomeTab: React.FC<HomeTabProps> = ({
       console.error('Error loading promo config:', err);
     }
   }, []);
-
-  useEffect(() => {
-    try {
-      const historyKey = `storyvoid_history_${(userEmail || 'guest').toLowerCase()}`;
-      const savedHistory = localStorage.getItem(historyKey);
-      const history = savedHistory ? JSON.parse(savedHistory) : [];
-      setRecentEpisode(Array.isArray(history) ? history[0] || null : null);
-    } catch (err) {
-      console.error('Listening history load error:', err);
-      setRecentEpisode(null);
-    }
-  }, [userEmail, currentPlayingEpisode]);
 
   const isVideoFile = (url: string) => {
     if (!url) return false;
@@ -308,32 +295,6 @@ export const HomeTab: React.FC<HomeTabProps> = ({
               </p>
             )}
           </div>
-
-          {/* CONTINUE LISTENING */}
-          {recentEpisode?.title && (
-            <section className="rounded-2xl border border-orange-500/25 bg-gradient-to-r from-[#24170f] to-[#17141d] p-3 shadow-md">
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-[9px] font-black uppercase tracking-wider text-[#ff984e]">
-                    Continue Listening
-                  </p>
-                  <h3 className="mt-1 truncate text-sm font-bold text-white">
-                    {recentEpisode.title}
-                  </h3>
-                  <p className="mt-0.5 truncate text-[10px] text-gray-400">
-                    {recentEpisode.episode_title || 'Your recently played episode'}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onSelectStory(recentEpisode.title)}
-                  className="shrink-0 rounded-xl bg-[#ff741c] px-3.5 py-2 text-[11px] font-bold text-white transition-colors hover:bg-orange-600"
-                >
-                  Continue →
-                </button>
-              </div>
-            </section>
-          )}
 
           {/* STORY COLLECTION */}
           <div className="flex items-center justify-between mt-2">
