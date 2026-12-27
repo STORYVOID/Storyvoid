@@ -1,4 +1,3 @@
-
 import React, { useEffect, useRef, useState } from 'react';
 import { supabase } from '../supabaseClient';
 
@@ -420,9 +419,13 @@ export const VideoTab: React.FC = () => {
                     : 'border-[#302b39] bg-[#17141d]'
                 }`}
               >
-                {episode.thumbnail_url ? (
+                {episode.thumbnail_url || selectedSeries?.poster_url ? (
                   <img
-                    src={episode.thumbnail_url}
+                    src={
+                      episode.thumbnail_url ||
+                      selectedSeries?.poster_url ||
+                      ''
+                    }
                     alt={episode.title}
                     className="w-16 h-12 rounded-lg object-cover"
                   />
@@ -449,8 +452,7 @@ export const VideoTab: React.FC = () => {
           </div>
         </div>
       )}
-
-      {/* SELECTED SERIES */}
+            {/* SELECTED SERIES */}
       {!currentEpisode && selectedSeries && (
         <div className="space-y-4">
           <button
@@ -504,9 +506,13 @@ export const VideoTab: React.FC = () => {
                   onClick={() => playEpisode(episode)}
                   className="w-full flex items-center gap-3 rounded-xl border border-[#302b39] bg-[#17141d] p-2.5 text-left"
                 >
-                  {episode.thumbnail_url ? (
+                  {episode.thumbnail_url || selectedSeries.poster_url ? (
                     <img
-                      src={episode.thumbnail_url}
+                      src={
+                        episode.thumbnail_url ||
+                        selectedSeries.poster_url ||
+                        ''
+                      }
                       alt={episode.title}
                       className="w-20 h-14 rounded-lg object-cover"
                     />
@@ -661,4 +667,3 @@ export const VideoTab: React.FC = () => {
     </div>
   );
 };
-                        
