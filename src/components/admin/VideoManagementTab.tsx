@@ -773,8 +773,12 @@ export const VideoManagementTab: React.FC<VideoManagementTabProps> = ({ onBack }
                   <p className="text-xs font-bold text-white truncate">{series.title}</p>
                   <p className="text-[10px] text-orange-400">{series.genre || 'Video'} · {series.is_published ? 'Published' : 'Draft'}</p>
                 </div>
-                <button type="button" onClick={() => editSeries(series)} className="bg-orange-500/20 text-orange-400 rounded-lg px-3 py-2 text-[10px] font-bold">Edit</button>
-                <button type="button" onClick={() => loadEpisodes(series.id)} className="bg-slate-700 text-white rounded-lg px-3 py-2 text-[10px] font-bold">Episodes</button>
+                <div className="flex flex-wrap items-center justify-end gap-1.5">
+                  <button type="button" onClick={() => editSeries(series)} className="bg-orange-500/20 text-orange-400 rounded-lg px-3 py-2 text-[10px] font-bold">Edit</button>
+                  <button type="button" onClick={() => loadEpisodes(series.id)} className="bg-slate-700 text-white rounded-lg px-3 py-2 text-[10px] font-bold">Episodes</button>
+                  <button type="button" disabled={saving} onClick={() => toggleSeriesPublish(series)} className="bg-blue-800/80 text-white rounded-lg px-3 py-2 text-[10px] font-bold disabled:opacity-50">{series.is_published ? 'Unpublish' : 'Publish'}</button>
+                  <button type="button" disabled={saving} onClick={() => deleteSeries(series)} className="bg-red-900/80 text-white rounded-lg px-3 py-2 text-[10px] font-bold disabled:opacity-50">Delete</button>
+                </div>
               </div>
           ))}
         </div>
