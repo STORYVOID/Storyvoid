@@ -720,9 +720,7 @@ export const VideoManagementTab: React.FC = () => {
           </div>
           {loading ? <p className="text-xs text-gray-400">Loading...</p> : seriesList.length === 0 ? (
             <p className="text-xs text-gray-400">No video series created yet.</p>
-          ) : seriesList.map(series => {
-            const episodeCount = episodes.filter(ep => ep.series_id === series.id).length;
-            return (
+          ) : seriesList.map(series => (
               <div key={series.id} className="bg-[#0f0d13] border border-gray-800 rounded-xl p-3 flex items-center gap-3">
                 {series.poster_url && <img src={series.poster_url} alt={series.title} className="w-14 h-16 object-cover rounded-lg" />}
                 <div className="flex-1 min-w-0">
@@ -732,8 +730,7 @@ export const VideoManagementTab: React.FC = () => {
                 <button type="button" onClick={() => editSeries(series)} className="bg-orange-500/20 text-orange-400 rounded-lg px-3 py-2 text-[10px] font-bold">Edit</button>
                 <button type="button" onClick={() => loadEpisodes(series.id)} className="bg-slate-700 text-white rounded-lg px-3 py-2 text-[10px] font-bold">Episodes</button>
               </div>
-            );
-          })}
+          ))}
         </div>
       )}
 
