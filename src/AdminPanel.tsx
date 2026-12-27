@@ -180,7 +180,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             {/* READS SECTION */}
       {activeSection === 'reads' && (
         <div className="space-y-4">
-          {renderBackButton()}
 
           <div className="bg-[#16131c] border border-gray-800 rounded-2xl p-4">
             <h3 className="text-sm font-black text-orange-400">
