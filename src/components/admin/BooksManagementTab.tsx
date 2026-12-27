@@ -653,7 +653,7 @@ export const BooksManagementTab: React.FC = () => {
             <p className="text-xs text-gray-400 mt-1">Books, chapters aur pages</p>
           </div>
 
-          {workflowMode === 'manage' && (
+          {workflowMode === 'manage' && !bookId && (
           <div className="grid grid-cols-3 gap-2">
             {([
               { id: 'new', icon: '➕', label: 'New Book' },
@@ -708,6 +708,7 @@ export const BooksManagementTab: React.FC = () => {
           {workflowMode === 'manage' && (
             <div className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 space-y-3">
               <h3 className="text-sm font-bold text-orange-400">✏️ EDIT / MANAGE BOOKS</h3>
+              {!bookId && <>
               {loading && <p className="text-xs text-gray-400">Loading...</p>}
               {books.map(book => (
                 <div key={book.id} className="bg-[#0f0d13] border border-gray-800 rounded-xl p-3 space-y-2">
@@ -724,6 +725,7 @@ export const BooksManagementTab: React.FC = () => {
                 </div>
               ))}
               {!books.length && !loading && <p className="text-xs text-gray-500">Abhi koi book nahi hai.</p>}
+              </>}
               {bookId && (
                 <form onSubmit={saveBook} className="bg-[#0f0d13] p-3 rounded-xl border border-orange-500/40 space-y-3">
                   <h4 className="text-sm text-orange-400 font-bold">✏️ Edit Book</h4>
