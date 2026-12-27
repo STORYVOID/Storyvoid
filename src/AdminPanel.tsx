@@ -222,13 +222,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             {/* READS SECTION */}
       {activeSection === 'reads' && (
         <div className="space-y-4">
-          <BooksManagementTab />
+          <BooksManagementTab onBack={goHome} />
         </div>
       )}
 
       {activeSection === 'video' && (
         <div className="space-y-4">
-          <VideoManagementTab />
+          <VideoManagementTab onBack={goHome} />
         </div>
       )}
 
