@@ -104,6 +104,16 @@ export const VideoTab: React.FC = () => {
     }
   };
 
+  const clearHistory = () => {
+    try {
+      localStorage.removeItem(historyKey);
+      setHistory([]);
+      lastSaveRef.current = {};
+    } catch (err) {
+      console.error('Could not clear video history:', err);
+    }
+  };
+
   const saveHistory = (
     episode: VideoEpisode,
     series: VideoSeries,
@@ -223,8 +233,7 @@ export const VideoTab: React.FC = () => {
       playEpisode(episodes[index + 1]);
     }
   };
-
-  const playPrevious = () => {
+    const playPrevious = () => {
     if (!currentEpisode) return;
 
     const index = episodes.findIndex(
@@ -322,6 +331,9 @@ export const VideoTab: React.FC = () => {
               key={currentEpisode.id}
               src={videoUrl}
               controls
+              controlsList="nodownload"
+              disablePictureInPicture
+              onContextMenu={event => event.preventDefault()}
               autoPlay
               playsInline
               className="w-full aspect-video bg-black"
@@ -552,12 +564,32 @@ export const VideoTab: React.FC = () => {
               🎬 Video Stories
             </h2>
 
-            <button
-              onClick={loadVideoSystem}
-              className="text-[10px] font-bold text-orange-400 underline"
-            >
-              Refresh
-            </button>
+            <div className="flex items-center gap-3">
+              <button
+                onClick={loadVideoSystem}
+                className="text-[10px] font-bold text-orange-400 underline"
+              >
+                Refresh
+              </button>
+
+              <button
+                onClick={() => {
+                  if (history.length === 0) return;
+
+                  if (
+                    window.confirm(
+                      'Clear your entire video watch history?'
+                    )
+                  ) {
+                    clearHistory();
+                  }
+                }}
+                disabled={history.length === 0}
+                className="text-[10px] font-bold text-red-400 underline disabled:opacity-40 disabled:no-underline"
+              >
+                Clear History
+              </button>
+            </div>
           </div>
 
           {error && (
