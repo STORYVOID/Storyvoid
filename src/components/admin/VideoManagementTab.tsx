@@ -594,11 +594,11 @@ export const VideoManagementTab: React.FC = () => {
       </div>
 
       {workflowMode === 'manage' && !editingSeriesId && !selectedSeries && (
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-1 gap-2">
         {([
-          { id: 'new', icon: '➕', label: 'New Video' },
-          { id: 'upload', icon: '🎬', label: 'Upload Video' },
-          { id: 'manage', icon: '✏️', label: 'Edit / Manage' }
+          { id: 'new', icon: '＋', label: 'New Video Series', hint: 'Create a series and add its details' },
+          { id: 'upload', icon: '↥', label: 'Upload Episode', hint: 'Choose a series and upload its next episode' },
+          { id: 'manage', icon: '✎', label: 'Manage Videos', hint: 'Edit series and manage episodes' }
         ] as const).map(item => (
           <button key={item.id} type="button"
             onClick={() => {
@@ -610,9 +610,10 @@ export const VideoManagementTab: React.FC = () => {
               resetSeriesForm();
               resetEpisodeForm();
             }}
-            className={`min-h-24 rounded-2xl border p-3 flex flex-col items-center justify-center gap-2 text-xs font-bold transition-all ${workflowMode === item.id ? 'bg-orange-500/20 border-orange-500 text-orange-400' : 'bg-[#16131c] border-gray-800 text-gray-300'}`}>
-            <span className="text-2xl">{item.icon}</span>
-            <span>{item.label}</span>
+            className="min-h-[68px] rounded-xl border border-white/8 bg-[#19161f] px-4 py-3 flex items-center gap-3 text-left transition-all hover:border-orange-500/50">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-500/10 text-xl text-orange-400">{item.icon}</span>
+            <span className="min-w-0 flex-1"><span className="block text-xs font-bold text-white">{item.label}</span><span className="mt-1 block text-[10px] font-normal text-gray-500">{item.hint}</span></span>
+            <span className="text-gray-600">›</span>
           </button>
         ))}
       </div>
