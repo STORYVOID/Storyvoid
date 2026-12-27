@@ -736,7 +736,7 @@ export const BooksManagementTab: React.FC = () => {
           )}
         </>
       )}
-            {selectedBook && (            {selectedBook && (
+            {selectedBook && (
         <>
           <button
             onClick={() => {
