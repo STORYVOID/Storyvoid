@@ -177,38 +177,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             {/* READS SECTION */}
       {activeSection === 'reads' && (
         <div className="space-y-4">
-
-          <div className="bg-[#16131c] border border-gray-800 rounded-2xl p-4">
-            <h3 className="text-sm font-black text-orange-400">
-              📚 READS MANAGEMENT
-            </h3>
-            <p className="text-[10px] text-gray-400 mt-1">
-              Books and chapters
-            </p>
-          </div>
-
           <BooksManagementTab />
         </div>
       )}
 
-      {/* VIDEO SECTION */}
       {activeSection === 'video' && (
         <div className="space-y-4">
-          
-
-          <div className="bg-[#16131c] border border-gray-800 rounded-2xl p-4">
-            <h3 className="text-sm font-black text-orange-400">
-              🎬 VIDEO MANAGEMENT
-            </h3>
-            <p className="text-[10px] text-gray-400 mt-1">
-              Video series and episodes
-            </p>
-          </div>
-
           <VideoManagementTab />
         </div>
       )}
-            {/* ONE BANNERS & ADS LOCATION */}
+
+      {/* ONE BANNERS & ADS LOCATION */}
       {activeSection === 'ads' && (
         <div className="space-y-3">
           <div className="grid grid-cols-3 gap-2">
