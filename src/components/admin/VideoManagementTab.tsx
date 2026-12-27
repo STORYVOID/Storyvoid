@@ -1,4 +1,3 @@
-
 import React, { useEffect, useRef, useState } from 'react';
 import { supabase } from '../../supabaseClient';
 
@@ -38,6 +37,7 @@ export const VideoManagementTab: React.FC = () => {
   const [genre, setGenre] = useState('Action');
   const [description, setDescription] = useState('');
   const [posterUrl, setPosterUrl] = useState('');
+  const [posterFile, setPosterFile] = useState<File | null>(null);
   const [editingSeriesId, setEditingSeriesId] = useState('');
 
   const [episodeId, setEpisodeId] = useState('');
@@ -46,6 +46,8 @@ export const VideoManagementTab: React.FC = () => {
   const [episodeDescription, setEpisodeDescription] = useState('');
   const [videoUrl, setVideoUrl] = useState('');
   const [thumbnailUrl, setThumbnailUrl] = useState('');
+  const [thumbnailFile, setThumbnailFile] = useState<File | null>(null);
+  const [thumbnailMode, setThumbnailMode] = useState<'series' | 'custom'>('series');
   const [duration, setDuration] = useState('0');
   const [videoFile, setVideoFile] = useState<File | null>(null);
 
@@ -55,6 +57,8 @@ export const VideoManagementTab: React.FC = () => {
   const [message, setMessage] = useState('');
 
   const videoInputRef = useRef<HTMLInputElement>(null);
+  const posterInputRef = useRef<HTMLInputElement>(null);
+  const thumbnailInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     loadData();
@@ -129,6 +133,8 @@ export const VideoManagementTab: React.FC = () => {
     setGenre('Action');
     setDescription('');
     setPosterUrl('');
+    setPosterFile(null);
+    if (posterInputRef.current) posterInputRef.current.value = '';
   };
 
   const resetEpisodeForm = () => {
@@ -137,12 +143,40 @@ export const VideoManagementTab: React.FC = () => {
     setEpisodeDescription('');
     setVideoUrl('');
     setThumbnailUrl('');
+    setThumbnailFile(null);
+    setThumbnailMode('series');
     setDuration('0');
     setVideoFile(null);
 
-    if (videoInputRef.current) {
-      videoInputRef.current.value = '';
+    if (videoInputRef.current) videoInputRef.current.value = '';
+    if (thumbnailInputRef.current) thumbnailInputRef.current.value = '';
+  };
+
+  const uploadImage = async (file: File, folder: string) => {
+    if (!file.type.startsWith('image/')) {
+      throw new Error('JPG, PNG ya WEBP image select karo.');
     }
+
+    const path = `video-images/${folder}/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9.-]/g, '-')}`;
+
+    const { error } = await supabase.storage
+      .from('Episode')
+      .upload(path, file, {
+        contentType: file.type,
+        upsert: false
+      });
+
+    if (error) throw error;
+
+    const { data } = supabase.storage
+      .from('Episode')
+      .getPublicUrl(path);
+
+    if (!data.publicUrl) {
+      throw new Error('Image URL generate nahi hua.');
+    }
+
+    return data.publicUrl;
   };
 
   const saveSeries = async (e: React.FormEvent) => {
@@ -156,11 +190,20 @@ export const VideoManagementTab: React.FC = () => {
     setSaving(true);
 
     try {
+      let finalPosterUrl = posterUrl.trim() || null;
+
+      if (posterFile) {
+        finalPosterUrl = await uploadImage(
+          posterFile,
+          'series-posters'
+        );
+      }
+
       const values = {
         title: seriesTitle.trim(),
         genre,
         description: description.trim(),
-        poster_url: posterUrl.trim() || null
+        poster_url: finalPosterUrl
       };
 
       if (editingSeriesId) {
@@ -188,13 +231,18 @@ export const VideoManagementTab: React.FC = () => {
       setSaving(false);
     }
   };
-
-  const editSeries = (series: VideoSeries) => {
+    const editSeries = (series: VideoSeries) => {
     setEditingSeriesId(series.id);
     setSeriesTitle(series.title);
     setGenre(series.genre || 'Action');
     setDescription(series.description || '');
     setPosterUrl(series.poster_url || '');
+    setPosterFile(null);
+
+    if (posterInputRef.current) {
+      posterInputRef.current.value = '';
+    }
+
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -298,6 +346,22 @@ export const VideoManagementTab: React.FC = () => {
       let finalVideoUrl = videoUrl.trim() || null;
       let finalStoragePath: string | null = null;
 
+      let finalThumbnailUrl =
+        thumbnailMode === 'series'
+          ? null
+          : (thumbnailUrl.trim() || null);
+
+      if (thumbnailMode === 'custom' && thumbnailFile) {
+        finalThumbnailUrl = await uploadImage(
+          thumbnailFile,
+          'episode-thumbnails'
+        );
+      }
+
+      if (thumbnailMode === 'custom' && !finalThumbnailUrl) {
+        throw new Error('Custom thumbnail select ya upload karo.');
+      }
+
       if (videoFile) {
         const safeName = videoFile.name
           .replace(/[^a-zA-Z0-9.-]/g, '-');
@@ -318,7 +382,9 @@ export const VideoManagementTab: React.FC = () => {
         finalStoragePath = path;
         finalVideoUrl = null;
       } else if (episodeId) {
-        const existing = episodes.find(item => item.id === episodeId);
+        const existing = episodes.find(
+          item => item.id === episodeId
+        );
 
         if (existing?.storage_path && !videoUrl.trim()) {
           finalStoragePath = existing.storage_path;
@@ -333,7 +399,7 @@ export const VideoManagementTab: React.FC = () => {
         description: episodeDescription.trim(),
         video_url: finalVideoUrl,
         storage_path: finalStoragePath,
-        thumbnail_url: thumbnailUrl.trim() || null,
+        thumbnail_url: finalThumbnailUrl,
         duration_seconds: seconds
       };
 
@@ -345,7 +411,9 @@ export const VideoManagementTab: React.FC = () => {
 
         if (error) throw error;
 
-        const oldEpisode = episodes.find(item => item.id === episodeId);
+        const oldEpisode = episodes.find(
+          item => item.id === episodeId
+        );
 
         if (
           oldEpisode?.storage_path &&
@@ -368,6 +436,7 @@ export const VideoManagementTab: React.FC = () => {
 
       resetEpisodeForm();
       await loadEpisodes(seriesId);
+
     } catch (err: any) {
       if (uploadedPath) {
         await supabase.storage
@@ -380,14 +449,24 @@ export const VideoManagementTab: React.FC = () => {
       setSaving(false);
     }
   };
-
-  const editEpisode = (episode: VideoEpisode) => {
+    const editEpisode = (episode: VideoEpisode) => {
     setEpisodeId(episode.id);
     setEpisodeNumber(String(episode.episode_number));
     setEpisodeTitle(episode.title);
     setEpisodeDescription(episode.description || '');
     setVideoUrl(episode.video_url || '');
     setThumbnailUrl(episode.thumbnail_url || '');
+
+    setThumbnailMode(
+      episode.thumbnail_url ? 'custom' : 'series'
+    );
+
+    setThumbnailFile(null);
+
+    if (thumbnailInputRef.current) {
+      thumbnailInputRef.current.value = '';
+    }
+
     setDuration(String(episode.duration_seconds || 0));
     setVideoFile(null);
 
@@ -552,12 +631,37 @@ export const VideoManagementTab: React.FC = () => {
           rows={3}
         />
 
-        <input
-          value={posterUrl}
-          onChange={e => setPosterUrl(e.target.value)}
-          placeholder="Poster image URL (optional)"
-          className={inputClass}
-        />
+        <div className="border border-dashed border-orange-500/50 rounded-xl p-3 space-y-2">
+          <label className="text-[10px] text-gray-400 block">
+            Series Poster — gallery se upload
+          </label>
+
+          <input
+            ref={posterInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={e => setPosterFile(e.target.files?.[0] || null)}
+            className="w-full text-xs text-gray-300 file:bg-orange-500 file:text-white file:border-0 file:rounded-lg file:px-3 file:py-2"
+          />
+
+          {posterFile && (
+            <p className="text-[10px] text-orange-400">
+              Selected: {posterFile.name}
+            </p>
+          )}
+
+          {posterUrl && !posterFile && (
+            <img
+              src={posterUrl}
+              alt="Current series poster"
+              className="w-20 h-24 rounded-lg object-cover"
+            />
+          )}
+
+          <p className="text-[10px] text-gray-500">
+            JPG, PNG, WEBP supported. New upload replaces the poster.
+          </p>
+        </div>
 
         <div className="flex gap-2">
           <button
@@ -578,8 +682,7 @@ export const VideoManagementTab: React.FC = () => {
           )}
         </div>
       </form>
-
-      <div className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 space-y-3">
+            <div className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 space-y-3">
         <h3 className="text-xs font-bold text-orange-400">
           📚 VIDEO SERIES ({seriesList.length})
         </h3>
@@ -587,7 +690,9 @@ export const VideoManagementTab: React.FC = () => {
         {loading ? (
           <p className="text-xs text-gray-400">Loading...</p>
         ) : seriesList.length === 0 ? (
-          <p className="text-xs text-gray-400">No video series created yet.</p>
+          <p className="text-xs text-gray-400">
+            No video series created yet.
+          </p>
         ) : (
           seriesList.map(series => (
             <div
@@ -607,9 +712,11 @@ export const VideoManagementTab: React.FC = () => {
                   <p className="text-xs font-bold text-white">
                     {series.title}
                   </p>
+
                   <p className="text-[10px] text-gray-400">
                     {series.genre || 'Video'}
                   </p>
+
                   <p className="text-[10px] mt-1">
                     {series.is_published
                       ? '🟢 Published'
@@ -697,6 +804,69 @@ export const VideoManagementTab: React.FC = () => {
               rows={2}
             />
 
+            {/* EPISODE THUMBNAIL OPTIONS */}
+            <div className="border border-gray-800 rounded-xl p-3 space-y-3">
+              <label className="text-[10px] text-gray-300 block font-bold">
+                EPISODE THUMBNAIL
+              </label>
+
+              <label className="flex items-center gap-2 text-xs text-white">
+                <input
+                  type="radio"
+                  checked={thumbnailMode === 'series'}
+                  onChange={() => {
+                    setThumbnailMode('series');
+                    setThumbnailFile(null);
+                  }}
+                />
+                Use series poster automatically
+              </label>
+
+              <label className="flex items-center gap-2 text-xs text-white">
+                <input
+                  type="radio"
+                  checked={thumbnailMode === 'custom'}
+                  onChange={() => setThumbnailMode('custom')}
+                />
+                Upload a different thumbnail
+              </label>
+
+              {thumbnailMode === 'custom' && (
+                <>
+                  <input
+                    ref={thumbnailInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={e =>
+                      setThumbnailFile(e.target.files?.[0] || null)
+                    }
+                    className="w-full text-xs text-gray-300 file:bg-orange-500 file:text-white file:border-0 file:rounded-lg file:px-3 file:py-2"
+                  />
+
+                  <input
+                    value={thumbnailUrl}
+                    onChange={e => setThumbnailUrl(e.target.value)}
+                    placeholder="Or paste custom thumbnail URL"
+                    className={inputClass}
+                  />
+
+                  {thumbnailFile && (
+                    <p className="text-[10px] text-orange-400">
+                      Selected: {thumbnailFile.name}
+                    </p>
+                  )}
+
+                  {!thumbnailFile && thumbnailUrl && (
+                    <img
+                      src={thumbnailUrl}
+                      alt="Episode thumbnail preview"
+                      className="w-24 h-16 rounded-lg object-cover"
+                    />
+                  )}
+                </>
+              )}
+            </div>
+
             <div className="border border-dashed border-orange-500/50 rounded-xl p-3">
               <label className="text-[10px] text-gray-400 block mb-2">
                 Upload MP4 video (optional if URL is used)
@@ -719,8 +889,7 @@ export const VideoManagementTab: React.FC = () => {
                 </p>
               )}
             </div>
-
-            <div className="text-center text-[10px] text-gray-500">
+                        <div className="text-center text-[10px] text-gray-500">
               — OR PASTE VIDEO URL —
             </div>
 
@@ -740,13 +909,6 @@ export const VideoManagementTab: React.FC = () => {
             />
 
             <input
-              value={thumbnailUrl}
-              onChange={e => setThumbnailUrl(e.target.value)}
-              placeholder="Episode thumbnail URL (optional)"
-              className={inputClass}
-            />
-
-            <input
               type="number"
               min="0"
               value={duration}
@@ -760,7 +922,11 @@ export const VideoManagementTab: React.FC = () => {
                 disabled={saving}
                 className="flex-1 bg-orange-500 text-white rounded-xl py-3 text-xs font-bold disabled:opacity-50"
               >
-                {saving ? 'Saving...' : episodeId ? 'Update Episode' : 'Add Episode'}
+                {saving
+                  ? 'Saving...'
+                  : episodeId
+                    ? 'Update Episode'
+                    : 'Add Episode'}
               </button>
 
               {episodeId && (
@@ -790,7 +956,9 @@ export const VideoManagementTab: React.FC = () => {
                 </p>
 
                 <p className="text-[10px] text-gray-400">
-                  {episode.is_published ? '🟢 Published' : '🟡 Unpublished'}
+                  {episode.is_published
+                    ? '🟢 Published'
+                    : '🟡 Unpublished'}
                 </p>
 
                 <div className="flex flex-wrap gap-2">
@@ -827,6 +995,3 @@ export const VideoManagementTab: React.FC = () => {
     </div>
   );
 };
-    
-  
-  
