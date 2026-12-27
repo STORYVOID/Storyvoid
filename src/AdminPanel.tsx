@@ -145,12 +145,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     return (
     <div className="space-y-5 max-w-xl mx-auto px-3 pb-12">
       <div className="flex items-center justify-between py-3 border-b border-white/5">
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-400 to-orange-600 flex items-center justify-center text-lg shadow-lg shadow-orange-500/20">✦</div>
-          <div>
-            <h2 className="text-sm font-black tracking-[0.18em] text-white">STORYVOID</h2>
-            <p className="text-[9px] uppercase tracking-[0.2em] text-gray-500">Creator Studio</p>
-          </div>
+        <div className="min-w-0">
+          <h2 className="text-base font-black tracking-[0.2em] text-white">STORYVOID</h2>
+          <p className="mt-1 text-[9px] uppercase tracking-[0.22em] text-gray-500">Creator Studio</p>
         </div>
         {activeSection !== 'home' && <button type="button" onClick={activeSection.startsWith('story-') ? goStory : goHome} className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-2 text-[11px] font-semibold text-gray-300 hover:bg-white/10">← Back</button>}
       </div>
