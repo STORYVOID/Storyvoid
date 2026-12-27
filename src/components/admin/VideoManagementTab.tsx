@@ -26,7 +26,9 @@ interface VideoEpisode {
 const inputClass =
   'w-full bg-[#0f0d13] border border-gray-800 rounded-xl p-3 text-xs text-white outline-none focus:border-orange-500';
 
-export const VideoManagementTab: React.FC = () => {
+interface VideoManagementTabProps { onBack: () => void; }
+
+export const VideoManagementTab: React.FC<VideoManagementTabProps> = ({ onBack }) => {
   const [seriesList, setSeriesList] = useState<VideoSeries[]>([]);
   const [episodes, setEpisodes] = useState<VideoEpisode[]>([]);
   const [selectedSeries, setSelectedSeries] =
@@ -564,8 +566,37 @@ export const VideoManagementTab: React.FC = () => {
     notify(nextValue ? 'Video system enabled.' : 'Video system disabled.');
   };
 
+  const handleAdminBack = () => {
+    if (selectedSeries) {
+      setSelectedSeries(null);
+      setSeriesId('');
+      setEpisodes([]);
+      resetEpisodeForm();
+      return;
+    }
+    if (editingSeriesId) {
+      resetSeriesForm();
+      setWorkflowMode('manage');
+      return;
+    }
+    if (workflowMode !== 'manage') {
+      setWorkflowMode('manage');
+      resetSeriesForm();
+      resetEpisodeForm();
+      return;
+    }
+    onBack();
+  };
+
   return (
     <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-orange-400">Video workspace</p>
+          <h3 className="mt-1 text-lg font-bold text-white">{selectedSeries ? selectedSeries.title : editingSeriesId ? 'Edit video series' : workflowMode === 'new' ? 'Create video series' : workflowMode === 'upload' ? 'Upload episode' : 'Video management'}</h3>
+        </div>
+        <button type="button" onClick={handleAdminBack} className="rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2 text-xs font-semibold text-gray-300 hover:border-orange-400/40">← Back</button>
+      </div>
 
       {message && (
         <div className="bg-[#2a1c12] border border-orange-500/40 rounded-xl p-3 text-xs text-orange-300">
