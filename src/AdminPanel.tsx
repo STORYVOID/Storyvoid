@@ -144,42 +144,51 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
     return (
     <div className="space-y-5 max-w-xl mx-auto px-3 pb-12">
-      <div className="flex items-center justify-between py-3 border-b border-white/5">
-        <div className="min-w-0">
-          <h2 className="text-base font-black tracking-[0.2em] text-white">STORYVOID</h2>
-          <p className="mt-1 text-[9px] uppercase tracking-[0.22em] text-gray-500">Creator Studio</p>
+      <div className="flex items-center justify-between border-b border-white/10 py-3">
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-orange-400">STORYVOID</p>
+          <h2 className="mt-0.5 text-lg font-extrabold tracking-tight text-white">Creator Studio</h2>
         </div>
-        {activeSection !== 'home' && <button type="button" onClick={activeSection.startsWith('story-') ? goStory : goHome} className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-2 text-[11px] font-semibold text-gray-300 hover:bg-white/10">← Back</button>}
+        {activeSection !== 'home' && activeSection !== 'reads' && activeSection !== 'video' && <button type="button" onClick={activeSection.startsWith('story-') ? goStory : goHome} className="rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2 text-xs font-semibold text-gray-300 transition hover:border-orange-400/40 hover:text-white">← Back</button>}
       </div>
 
       {activeSection === 'home' && (
-        <div className="space-y-4">
-          <div className="rounded-2xl border border-orange-500/20 bg-gradient-to-br from-[#24170f] via-[#19141b] to-[#15121a] p-5">
-            <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-orange-400">Workspace</p>
-            <h1 className="mt-2 text-2xl font-black tracking-tight text-white">Manage your content.</h1>
-            <p className="mt-1 text-xs leading-relaxed text-gray-400">Everything you need, in one simple place.</p>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <button type="button" onClick={() => setActiveSection('story')} className="group min-h-[92px] rounded-xl border border-[#302a37] bg-[#17141c] p-3 text-left transition-all hover:border-orange-500/50 hover:bg-[#211a22]">
-              <div className="flex items-start justify-between"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-500/12 text-xl">🎧</span><span className="text-gray-600 transition group-hover:text-orange-400">↗</span></div>
-              <p className="mt-3 text-sm font-bold text-white">Stories</p><p className="mt-0.5 text-[10px] text-gray-500">Create & manage audio</p>
-            </button>
-            <button type="button" onClick={() => setActiveSection('reads')} className="group min-h-[92px] rounded-xl border border-[#302a37] bg-[#17141c] p-3 text-left transition-all hover:border-orange-500/50 hover:bg-[#211a22]">
-              <div className="flex items-start justify-between"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-500/12 text-xl">📚</span><span className="text-gray-600 transition group-hover:text-orange-400">↗</span></div>
-              <p className="mt-3 text-sm font-bold text-white">Reads</p><p className="mt-0.5 text-[10px] text-gray-500">Books, chapters & pages</p>
-            </button>
-            <button type="button" onClick={() => setActiveSection('video')} className="group min-h-[92px] rounded-xl border border-[#302a37] bg-[#17141c] p-3 text-left transition-all hover:border-orange-500/50 hover:bg-[#211a22]">
-              <div className="flex items-start justify-between"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-500/12 text-xl">🎬</span><span className="text-gray-600 transition group-hover:text-orange-400">↗</span></div>
-              <p className="mt-3 text-sm font-bold text-white">Videos</p><p className="mt-0.5 text-[10px] text-gray-500">Series & episodes</p>
-            </button>
-            <button type="button" onClick={() => { setAdsTab('banner'); setActiveSection('ads'); }} className="group min-h-[92px] rounded-xl border border-[#302a37] bg-[#17141c] p-3 text-left transition-all hover:border-orange-500/50 hover:bg-[#211a22]">
-              <div className="flex items-start justify-between"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-pink-500/12 text-xl">🖼️</span><span className="text-gray-600 transition group-hover:text-orange-400">↗</span></div>
-              <p className="mt-3 text-sm font-bold text-white">Banners & Ads</p><p className="mt-0.5 text-[10px] text-gray-500">Promotions & launch ads</p>
-            </button>
-            <button type="button" onClick={() => setActiveSection('users')} className="group col-span-2 flex min-h-[64px] items-center gap-3 rounded-xl border border-[#302a37] bg-[#17141c] p-3 text-left transition-all hover:border-orange-500/50 hover:bg-[#211a22]">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/12 text-xl">👥</span><span className="flex-1"><span className="block text-sm font-bold text-white">Users</span><span className="mt-0.5 block text-[10px] text-gray-500">View and manage members</span></span><span className="text-gray-600">↗</span>
-            </button>
-          </div>
+        <div className="space-y-5">
+          <section className="rounded-2xl border border-white/10 bg-gradient-to-br from-[#211b27] to-[#141119] p-5">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-orange-400">ADMIN WORKSPACE</p>
+                <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-white">Good to see you.</h1>
+                <p className="mt-1 text-xs text-gray-400">Your content, organized in one place.</p>
+              </div>
+              <div className="hidden h-12 w-12 items-center justify-center rounded-xl border border-orange-400/20 bg-orange-400/10 text-xl text-orange-300 sm:flex">SV</div>
+            </div>
+            <div className="mt-5 grid grid-cols-2 gap-2">
+              <div className="rounded-xl bg-black/20 px-3 py-2.5"><p className="text-lg font-bold text-white">{uniqueSeriesNames.length}</p><p className="text-[10px] text-gray-500">Story series</p></div>
+              <div className="rounded-xl bg-black/20 px-3 py-2.5"><p className="text-lg font-bold text-white">{stories.length}</p><p className="text-[10px] text-gray-500">Audio episodes</p></div>
+            </div>
+          </section>
+          <section className="space-y-3">
+            <div><h3 className="text-sm font-bold text-white">Content</h3><p className="mt-0.5 text-[10px] text-gray-500">Create and manage your library</p></div>
+            <div className="grid grid-cols-2 gap-3">
+              <button type="button" onClick={() => setActiveSection('story')} className="group rounded-xl border border-white/10 bg-[#19161f] p-3.5 text-left transition hover:border-orange-400/50 hover:bg-[#201a25]">
+                <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-orange-400/10 text-lg text-orange-300">♫</span><p className="mt-3 text-sm font-bold text-white">Stories</p><p className="mt-1 text-[10px] leading-relaxed text-gray-500">Audio series & episodes</p><p className="mt-3 text-[10px] font-semibold text-orange-300">Open workspace →</p>
+              </button>
+              <button type="button" onClick={() => setActiveSection('reads')} className="group rounded-xl border border-white/10 bg-[#19161f] p-3.5 text-left transition hover:border-orange-400/50 hover:bg-[#201a25]">
+                <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-violet-400/10 text-lg text-violet-300">▤</span><p className="mt-3 text-sm font-bold text-white">Reads</p><p className="mt-1 text-[10px] leading-relaxed text-gray-500">Books, chapters & pages</p><p className="mt-3 text-[10px] font-semibold text-orange-300">Open workspace →</p>
+              </button>
+              <button type="button" onClick={() => setActiveSection('video')} className="group rounded-xl border border-white/10 bg-[#19161f] p-3.5 text-left transition hover:border-orange-400/50 hover:bg-[#201a25]">
+                <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-sky-400/10 text-lg text-sky-300">▷</span><p className="mt-3 text-sm font-bold text-white">Videos</p><p className="mt-1 text-[10px] leading-relaxed text-gray-500">Video series & episodes</p><p className="mt-3 text-[10px] font-semibold text-orange-300">Open workspace →</p>
+              </button>
+            </div>
+          </section>
+          <section className="space-y-3">
+            <div><h3 className="text-sm font-bold text-white">Growth & community</h3><p className="mt-0.5 text-[10px] text-gray-500">Promote content and manage members</p></div>
+            <div className="grid grid-cols-2 gap-3">
+              <button type="button" onClick={() => { setAdsTab('banner'); setActiveSection('ads'); }} className="rounded-xl border border-white/10 bg-[#19161f] p-3.5 text-left transition hover:border-orange-400/50"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-pink-400/10 text-lg text-pink-300">▧</span><p className="mt-3 text-sm font-bold text-white">Banners & Ads</p><p className="mt-1 text-[10px] text-gray-500">Featured, promo & launch</p></button>
+              <button type="button" onClick={() => setActiveSection('users')} className="rounded-xl border border-white/10 bg-[#19161f] p-3.5 text-left transition hover:border-orange-400/50"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-400/10 text-lg text-emerald-300">◎</span><p className="mt-3 text-sm font-bold text-white">Users</p><p className="mt-1 text-[10px] text-gray-500">Members & accounts</p></button>
+            </div>
+          </section>
         </div>
       )}
 
