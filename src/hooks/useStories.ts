@@ -1,4 +1,3 @@
-
 import { useCallback, useMemo, useState } from 'react';
 import { supabase } from '../supabaseClient';
 
@@ -36,6 +35,8 @@ export const useStories = () => {
           : `title:${title.trim().toLowerCase()}`;
 
         if (!groups[groupKey]) {
+          // Stories are fetched oldest-first, so this preserves the series'
+          // original creation date instead of moving it when a new episode is added.
           groups[groupKey] = {
             series_id: episode.series_id || null,
             title,
@@ -50,13 +51,6 @@ export const useStories = () => {
 
         groups[groupKey].episodes.push(episode);
 
-        if (
-          new Date(episode.created_at || 0).getTime() >
-          new Date(groups[groupKey].created_at || 0).getTime()
-        ) {
-          groups[groupKey].created_at = episode.created_at || '';
-        }
-
         return groups;
       },
       {}
@@ -65,20 +59,20 @@ export const useStories = () => {
     return Object.values(groupedStories)
       .map((story: any) => {
         const sortedEpisodes = [...story.episodes].sort(
-        (a: any, b: any) => {
-          const numA = Number(a.episode_number) || 0;
-          const numB = Number(b.episode_number) || 0;
+          (a: any, b: any) => {
+            const numA = Number(a.episode_number) || 0;
+            const numB = Number(b.episode_number) || 0;
 
-          if (numA !== numB) {
-            return numA - numB;
+            if (numA !== numB) {
+              return numA - numB;
+            }
+
+            return (
+              new Date(a.created_at || 0).getTime() -
+              new Date(b.created_at || 0).getTime()
+            );
           }
-
-          return (
-            new Date(a.created_at || 0).getTime() -
-            new Date(b.created_at || 0).getTime()
-          );
-        }
-      );
+        );
 
         return {
           ...story,
@@ -100,4 +94,3 @@ export const useStories = () => {
     series,
   };
 };
-                              
