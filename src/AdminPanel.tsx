@@ -142,9 +142,6 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const goHome = () => setActiveSection('home');
   const goStory = () => setActiveSection('story');
 
-  const renderBackButton = () => (
-    <button type="button" onClick={activeSection.startsWith('story-') ? goStory : goHome} className="text-xs font-bold text-orange-400">← Back</button>
-  );
     return (
     <div className="space-y-4 max-w-xl mx-auto px-3 pb-12">
 
@@ -173,9 +170,9 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           <button type="button" onClick={() => setActiveSection('story-manage')} className="w-full bg-[#16131c] border border-gray-800 rounded-xl p-4 text-left flex items-center justify-between"><span className="text-sm font-bold text-white">Manage Stories & Episodes</span><span className="text-orange-400">›</span></button>
         </div>
       )}
-      {activeSection === 'story-new' && <div className="space-y-3">{renderBackButton()}<NewStoryTab fetchStories={fetchStories} setSuccessMessage={setSuccessMessage} /></div>}
-      {activeSection === 'story-episode' && <div className="space-y-3">{renderBackButton()}<AddEpisodeTab stories={stories} fetchStories={fetchStories} setSuccessMessage={setSuccessMessage} /></div>}
-      {activeSection === 'story-manage' && <div className="space-y-3">{renderBackButton()}<AdminManageTab stories={stories} fetchStories={fetchStories} setSuccessMessage={setSuccessMessage} /></div>}
+      {activeSection === 'story-new' && <div className="space-y-3"><NewStoryTab fetchStories={fetchStories} setSuccessMessage={setSuccessMessage} /></div>}
+      {activeSection === 'story-episode' && <div className="space-y-3"><AddEpisodeTab stories={stories} fetchStories={fetchStories} setSuccessMessage={setSuccessMessage} /></div>}
+      {activeSection === 'story-manage' && <div className="space-y-3"><AdminManageTab stories={stories} fetchStories={fetchStories} setSuccessMessage={setSuccessMessage} /></div>}
 
             {/* READS SECTION */}
       {activeSection === 'reads' && (
@@ -197,7 +194,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       {/* VIDEO SECTION */}
       {activeSection === 'video' && (
         <div className="space-y-4">
-          {renderBackButton()}
+          
 
           <div className="bg-[#16131c] border border-gray-800 rounded-2xl p-4">
             <h3 className="text-sm font-black text-orange-400">
@@ -244,7 +241,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             {/* USERS */}
       {activeSection === 'users' && (
         <div className="space-y-4">
-          {renderBackButton()}
+          
           <AdminUsersTab />
         </div>
       )}
