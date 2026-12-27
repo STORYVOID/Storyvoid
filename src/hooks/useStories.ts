@@ -41,6 +41,7 @@ export const useStories = () => {
             title,
             genre: episode.genre || 'Drama',
             description: episode.description || '',
+            created_at: episode.created_at || '',
             poster_url: episode.poster_url || episode.cover_url || '',
             cover_url: episode.cover_url || episode.poster_url || '',
             episodes: [],
@@ -49,12 +50,20 @@ export const useStories = () => {
 
         groups[groupKey].episodes.push(episode);
 
+        if (
+          new Date(episode.created_at || 0).getTime() >
+          new Date(groups[groupKey].created_at || 0).getTime()
+        ) {
+          groups[groupKey].created_at = episode.created_at || '';
+        }
+
         return groups;
       },
       {}
     );
 
-    return Object.values(groupedStories).map((story: any) => {
+    return Object.values(groupedStories)
+      .map((story: any) => {
       const sortedEpisodes = [...story.episodes].sort(
         (a: any, b: any) => {
           const numA = Number(a.episode_number) || 0;
@@ -76,7 +85,11 @@ export const useStories = () => {
         episodes: sortedEpisodes,
         episodesCount: sortedEpisodes.length,
       };
-    });
+      })
+      .sort((a: any, b: any) =>
+        new Date(b.created_at || 0).getTime() -
+        new Date(a.created_at || 0).getTime()
+      );
   }, [stories]);
 
   return {
