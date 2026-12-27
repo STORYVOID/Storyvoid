@@ -55,7 +55,7 @@ export const VideoManagementTab: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
-  const [workflowMode, setWorkflowMode] = useState<'new' | 'upload' | 'manage'>('new');
+  const [workflowMode, setWorkflowMode] = useState<'new' | 'upload' | 'manage'>('manage');
   const [showEpisodeForm, setShowEpisodeForm] = useState(false);
 
   const videoInputRef = useRef<HTMLInputElement>(null);
@@ -593,6 +593,7 @@ export const VideoManagementTab: React.FC = () => {
         <p className="text-[10px] text-gray-400 mt-1">Video series and episodes</p>
       </div>
 
+      {workflowMode === 'manage' && !editingSeriesId && !selectedSeries && (
       <div className="grid grid-cols-3 gap-2">
         {([
           { id: 'new', icon: '➕', label: 'New Video' },
@@ -615,12 +616,14 @@ export const VideoManagementTab: React.FC = () => {
           </button>
         ))}
       </div>
+      )}
 
       {(workflowMode === 'new' || (workflowMode === 'manage' && editingSeriesId !== '')) && (
         <form
           onSubmit={saveSeries}
           className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 space-y-3"
         >
+          {!editingSeriesId && <button type="button" onClick={() => setWorkflowMode('manage')} className="text-xs text-orange-400 font-bold">← Back</button>}
           <h3 className="text-xs font-bold text-orange-400">
             {editingSeriesId ? '✏️ EDIT VIDEO SERIES' : '➕ CREATE VIDEO SERIES'}
           </h3>
@@ -749,6 +752,7 @@ export const VideoManagementTab: React.FC = () => {
 
       {workflowMode === 'upload' && !selectedSeries && (
         <div className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 space-y-3">
+          <button type="button" onClick={() => setWorkflowMode('manage')} className="text-xs text-orange-400 font-bold">← Back</button>
           <h3 className="text-xs font-bold text-orange-400">🎬 SELECT VIDEO SERIES</h3>
           <p className="text-[10px] text-gray-400">Choose a series to upload its next episode.</p>
           {loading ? <p className="text-xs text-gray-400">Loading...</p> : seriesList.map(series => (
