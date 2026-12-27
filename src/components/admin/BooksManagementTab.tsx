@@ -65,6 +65,7 @@ export const BooksManagementTab: React.FC = () => {
   const [pageContent, setPageContent] = useState('');
   const [pageImageUrl, setPageImageUrl] = useState('');
   const [pageImageFile, setPageImageFile] = useState<File | null>(null);
+  const [pageImageFiles, setPageImageFiles] = useState<File[]>([]);
   const pageImageInputRef = useRef<HTMLInputElement>(null);
   const [pageFormOpen, setPageFormOpen] = useState(false);
   const [editingPageId, setEditingPageId] = useState('');
@@ -426,6 +427,7 @@ export const BooksManagementTab: React.FC = () => {
     setPageContent('');
     setPageImageUrl('');
     setPageImageFile(null);
+    setPageImageFiles([]);
   };
 
   const resetPageForm = () => {
@@ -434,6 +436,7 @@ export const BooksManagementTab: React.FC = () => {
     setPageContent('');
     setPageImageUrl('');
     setPageImageFile(null);
+    setPageImageFiles([]);
 
     if (pageImageInputRef.current) {
       pageImageInputRef.current.value = '';
@@ -455,69 +458,73 @@ export const BooksManagementTab: React.FC = () => {
       return notify('Valid page number enter karo.');
     }
 
-    if (!pageContent.trim() && !pageImageUrl.trim() && !pageImageFile) {
+    const selectedImages = pageImageFiles.length > 0
+      ? pageImageFiles
+      : pageImageFile ? [pageImageFile] : [];
+
+    if (!pageContent.trim() && !pageImageUrl.trim() && selectedImages.length === 0) {
       return notify('Page par text ya image zaroor add karo.');
+    }
+    if (editingPageId && selectedImages.length > 1) {
+      return notify('Edit ke liye ek image select karo. Multiple images sirf new pages ke liye hain.');
+    }
+    if (selectedImages.some(file => !file.type.startsWith('image/'))) {
+      return notify('Sirf valid image files select karo.');
     }
 
     setLoading(true);
-
+    const uploadedPaths: string[] = [];
     try {
-      let finalImageUrl = pageImageUrl.trim();
-
-      if (pageImageFile) {
-        if (!pageImageFile.type.startsWith('image/')) {
-          throw new Error('Valid page image select karo.');
-        }
-
-        const extension =
-          pageImageFile.name.split('.').pop()?.toLowerCase() || 'jpg';
-
-        const path =
-          `books/pages/${selectedChapter.id}/${number}-${Date.now()}.${extension}`;
-
+      const uploadedImageUrls: string[] = [];
+      for (let index = 0; index < selectedImages.length; index++) {
+        const file = selectedImages[index];
+        const extension = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+        const path = `books/pages/${selectedChapter.id}/${number + index}-${Date.now()}-${index}.${extension}`;
         const { error: uploadError } = await supabase.storage
           .from('Episode')
-          .upload(path, pageImageFile, {
-            contentType: pageImageFile.type,
-            upsert: false
-          });
-
+          .upload(path, file, { contentType: file.type, upsert: false });
         if (uploadError) throw uploadError;
-
-        finalImageUrl = supabase.storage
-          .from('Episode')
-          .getPublicUrl(path).data.publicUrl;
+        uploadedPaths.push(path);
+        uploadedImageUrls.push(supabase.storage.from('Episode').getPublicUrl(path).data.publicUrl);
       }
-
-      const pageValues = {
-        chapter_id: selectedChapter.id,
-        page_number: number,
-        content: pageContent.trim(),
-        image_url: finalImageUrl || null
-      };
-
-      let pageResult;
 
       if (editingPageId) {
-        pageResult = await supabase
-          .from('book_pages')
-          .update(pageValues)
-          .eq('id', editingPageId)
-          .eq('chapter_id', selectedChapter.id);
+        const { error } = await supabase.from('book_pages').update({
+          chapter_id: selectedChapter.id,
+          page_number: number,
+          content: pageContent.trim(),
+          image_url: uploadedImageUrls[0] || pageImageUrl.trim() || null
+        }).eq('id', editingPageId).eq('chapter_id', selectedChapter.id);
+        if (error) throw error;
       } else {
-        pageResult = await supabase
-          .from('book_pages')
-          .insert([pageValues]);
+        const pageValues = selectedImages.length > 0
+          ? uploadedImageUrls.map((imageUrl, index) => ({
+              chapter_id: selectedChapter.id,
+              page_number: number + index,
+              content: index === 0 ? pageContent.trim() : '',
+              image_url: imageUrl
+            }))
+          : [{
+              chapter_id: selectedChapter.id,
+              page_number: number,
+              content: pageContent.trim(),
+              image_url: pageImageUrl.trim() || null
+            }];
+        const { error } = await supabase.from('book_pages').insert(pageValues);
+        if (error) throw error;
       }
 
-      if (pageResult.error) throw pageResult.error;
-
-      notify(editingPageId ? 'Page updated!' : 'New page added!');
-
+      notify(editingPageId ? 'Page updated!' : selectedImages.length > 1
+        ? `${selectedImages.length} pages added successfully!`
+        : 'New page added!');
       setPageFormOpen(false);
       resetPageForm();
       await openChapter(selectedChapter);
     } catch (err: any) {
+      if (uploadedPaths.length > 0) {
+        const { error: cleanupError } = await supabase.storage.from('Episode').remove(uploadedPaths);
+        if (cleanupError) console.error('Page image cleanup error:', cleanupError);
+      }
       notify(err.message || 'Page save nahi hua.');
     } finally {
       setLoading(false);
@@ -530,6 +537,7 @@ export const BooksManagementTab: React.FC = () => {
     setPageContent(page.content || '');
     setPageImageUrl(page.image_url || '');
     setPageImageFile(null);
+    setPageImageFiles([]);
 
     if (pageImageInputRef.current) {
       pageImageInputRef.current.value = '';
@@ -1160,15 +1168,25 @@ export const BooksManagementTab: React.FC = () => {
                         ref={pageImageInputRef}
                         type="file"
                         accept="image/*"
-                        onChange={e => setPageImageFile(e.target.files?.[0] || null)}
+                        multiple={!editingPageId}
+                        onChange={e => {
+                          const files = Array.from(e.target.files || []);
+                          setPageImageFiles(files);
+                          setPageImageFile(files[0] || null);
+                        }}
                         className="block w-full mt-2 text-xs"
                       />
                     </label>
 
-                    {pageImageFile && (
-                      <p className="text-xs text-orange-400">
-                        {pageImageFile.name}
-                      </p>
+                    {(pageImageFiles.length > 0 || pageImageFile) && (
+                      <div className="text-xs text-orange-400 space-y-1">
+                        {(pageImageFiles.length > 0 ? pageImageFiles : [pageImageFile!]).map((file, index) => (
+                          <p key={`${file.name}-${index}`} className="break-all">{file.name}</p>
+                        ))}
+                        {pageImageFiles.length > 1 && (
+                          <p className="text-gray-400">{pageImageFiles.length} images selected · each image becomes a separate page in order.</p>
+                        )}
+                      </div>
                     )}
 
                     {pageImageUrl && (
