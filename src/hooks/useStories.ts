@@ -64,7 +64,7 @@ export const useStories = () => {
 
     return Object.values(groupedStories)
       .map((story: any) => {
-      const sortedEpisodes = [...story.episodes].sort(
+        const sortedEpisodes = [...story.episodes].sort(
         (a: any, b: any) => {
           const numA = Number(a.episode_number) || 0;
           const numB = Number(b.episode_number) || 0;
@@ -80,11 +80,11 @@ export const useStories = () => {
         }
       );
 
-      return {
-        ...story,
-        episodes: sortedEpisodes,
-        episodesCount: sortedEpisodes.length,
-      };
+        return {
+          ...story,
+          episodes: sortedEpisodes,
+          episodesCount: sortedEpisodes.length,
+        };
       })
       .sort((a: any, b: any) =>
         new Date(b.created_at || 0).getTime() -
