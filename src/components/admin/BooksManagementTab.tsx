@@ -36,12 +36,15 @@ const musicSlots = [
   'Calm Piano'
 ];
 
-export const BooksManagementTab: React.FC = () => {
+interface BooksManagementTabProps { onBack: () => void; }
+
+export const BooksManagementTab: React.FC<BooksManagementTabProps> = ({ onBack }) => {
   const [books, setBooks] = useState<Book[]>([]);
   const [chapters, setChapters] = useState<Chapter[]>([]);
   const [pages, setPages] = useState<Page[]>([]);
 
   const [selectedBook, setSelectedBook] = useState<Book | null>(null);
+  const [workflowMode, setWorkflowMode] = useState<'new' | 'upload' | 'manage'>('manage');
   const [selectedChapter, setSelectedChapter] = useState<Chapter | null>(null);
   const [section, setSection] = useState<'chapters' | 'music'>('chapters');
 
@@ -65,6 +68,7 @@ export const BooksManagementTab: React.FC = () => {
   const [pageContent, setPageContent] = useState('');
   const [pageImageUrl, setPageImageUrl] = useState('');
   const [pageImageFile, setPageImageFile] = useState<File | null>(null);
+  const [pageImageFiles, setPageImageFiles] = useState<File[]>([]);
   const pageImageInputRef = useRef<HTMLInputElement>(null);
   const [pageFormOpen, setPageFormOpen] = useState(false);
   const [editingPageId, setEditingPageId] = useState('');
@@ -426,6 +430,7 @@ export const BooksManagementTab: React.FC = () => {
     setPageContent('');
     setPageImageUrl('');
     setPageImageFile(null);
+    setPageImageFiles([]);
   };
 
   const resetPageForm = () => {
@@ -434,6 +439,7 @@ export const BooksManagementTab: React.FC = () => {
     setPageContent('');
     setPageImageUrl('');
     setPageImageFile(null);
+    setPageImageFiles([]);
 
     if (pageImageInputRef.current) {
       pageImageInputRef.current.value = '';
@@ -455,69 +461,73 @@ export const BooksManagementTab: React.FC = () => {
       return notify('Valid page number enter karo.');
     }
 
-    if (!pageContent.trim() && !pageImageUrl.trim() && !pageImageFile) {
+    const selectedImages = pageImageFiles.length > 0
+      ? pageImageFiles
+      : pageImageFile ? [pageImageFile] : [];
+
+    if (!pageContent.trim() && !pageImageUrl.trim() && selectedImages.length === 0) {
       return notify('Page par text ya image zaroor add karo.');
+    }
+    if (editingPageId && selectedImages.length > 1) {
+      return notify('Edit ke liye ek image select karo. Multiple images sirf new pages ke liye hain.');
+    }
+    if (selectedImages.some(file => !file.type.startsWith('image/'))) {
+      return notify('Sirf valid image files select karo.');
     }
 
     setLoading(true);
-
+    const uploadedPaths: string[] = [];
     try {
-      let finalImageUrl = pageImageUrl.trim();
-
-      if (pageImageFile) {
-        if (!pageImageFile.type.startsWith('image/')) {
-          throw new Error('Valid page image select karo.');
-        }
-
-        const extension =
-          pageImageFile.name.split('.').pop()?.toLowerCase() || 'jpg';
-
-        const path =
-          `books/pages/${selectedChapter.id}/${number}-${Date.now()}.${extension}`;
-
+      const uploadedImageUrls: string[] = [];
+      for (let index = 0; index < selectedImages.length; index++) {
+        const file = selectedImages[index];
+        const extension = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+        const path = `books/pages/${selectedChapter.id}/${number + index}-${Date.now()}-${index}.${extension}`;
         const { error: uploadError } = await supabase.storage
           .from('Episode')
-          .upload(path, pageImageFile, {
-            contentType: pageImageFile.type,
-            upsert: false
-          });
-
+          .upload(path, file, { contentType: file.type, upsert: false });
         if (uploadError) throw uploadError;
-
-        finalImageUrl = supabase.storage
-          .from('Episode')
-          .getPublicUrl(path).data.publicUrl;
+        uploadedPaths.push(path);
+        uploadedImageUrls.push(supabase.storage.from('Episode').getPublicUrl(path).data.publicUrl);
       }
-
-      const pageValues = {
-        chapter_id: selectedChapter.id,
-        page_number: number,
-        content: pageContent.trim(),
-        image_url: finalImageUrl || null
-      };
-
-      let pageResult;
 
       if (editingPageId) {
-        pageResult = await supabase
-          .from('book_pages')
-          .update(pageValues)
-          .eq('id', editingPageId)
-          .eq('chapter_id', selectedChapter.id);
+        const { error } = await supabase.from('book_pages').update({
+          chapter_id: selectedChapter.id,
+          page_number: number,
+          content: pageContent.trim(),
+          image_url: uploadedImageUrls[0] || pageImageUrl.trim() || null
+        }).eq('id', editingPageId).eq('chapter_id', selectedChapter.id);
+        if (error) throw error;
       } else {
-        pageResult = await supabase
-          .from('book_pages')
-          .insert([pageValues]);
+        const pageValues = selectedImages.length > 0
+          ? uploadedImageUrls.map((imageUrl, index) => ({
+              chapter_id: selectedChapter.id,
+              page_number: number + index,
+              content: index === 0 ? pageContent.trim() : '',
+              image_url: imageUrl
+            }))
+          : [{
+              chapter_id: selectedChapter.id,
+              page_number: number,
+              content: pageContent.trim(),
+              image_url: pageImageUrl.trim() || null
+            }];
+        const { error } = await supabase.from('book_pages').insert(pageValues);
+        if (error) throw error;
       }
 
-      if (pageResult.error) throw pageResult.error;
-
-      notify(editingPageId ? 'Page updated!' : 'New page added!');
-
+      notify(editingPageId ? 'Page updated!' : selectedImages.length > 1
+        ? `${selectedImages.length} pages added successfully!`
+        : 'New page added!');
       setPageFormOpen(false);
       resetPageForm();
       await openChapter(selectedChapter);
     } catch (err: any) {
+      if (uploadedPaths.length > 0) {
+        const { error: cleanupError } = await supabase.storage.from('Episode').remove(uploadedPaths);
+        if (cleanupError) console.error('Page image cleanup error:', cleanupError);
+      }
       notify(err.message || 'Page save nahi hua.');
     } finally {
       setLoading(false);
@@ -530,6 +540,7 @@ export const BooksManagementTab: React.FC = () => {
     setPageContent(page.content || '');
     setPageImageUrl(page.image_url || '');
     setPageImageFile(null);
+    setPageImageFiles([]);
 
     if (pageImageInputRef.current) {
       pageImageInputRef.current.value = '';
@@ -616,8 +627,30 @@ export const BooksManagementTab: React.FC = () => {
     }
   };
 
+  const handleAdminBack = () => {
+    if (bookId) {
+      resetBookForm();
+      return;
+    }
+    if (workflowMode !== 'manage') {
+      setWorkflowMode('manage');
+      resetBookForm();
+      return;
+    }
+    onBack();
+  };
+
   return (
     <div className="space-y-4">
+      {!selectedBook && (
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-orange-400">Reads workspace</p>
+            <h3 className="mt-1 text-lg font-bold text-white">{workflowMode === 'manage' ? 'Books management' : workflowMode === 'new' ? 'Create a book' : 'Upload a chapter'}</h3>
+          </div>
+          <button type="button" onClick={handleAdminBack} className="rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2 text-xs font-semibold text-gray-300 hover:border-orange-400/40">← Back</button>
+        </div>
+      )}
       {message && (
         <div className="bg-[#201a25] border border-orange-500/40 text-orange-400 p-3 rounded-xl text-xs">
           {message}
@@ -628,201 +661,108 @@ export const BooksManagementTab: React.FC = () => {
         <>
           <div className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 flex items-center justify-between gap-3">
             <div>
-              <h3 className="text-sm font-bold text-white">
-                📖 Books System
-              </h3>
+              <h3 className="text-sm font-bold text-white">📖 Books System</h3>
               <p className="text-[11px] text-gray-400 mt-1">
-                {booksEnabled
-                  ? 'Users app mein books dekh aur padh sakte hain.'
-                  : 'Books users ke liye filhaal band hain.'}
+                {booksEnabled ? 'Users app mein books dekh aur padh sakte hain.' : 'Books users ke liye filhaal band hain.'}
               </p>
             </div>
-
-            <button
-              type="button"
-              disabled={settingsLoading}
-              onClick={toggleBooksEnabled}
-              className={`shrink-0 px-5 py-2.5 rounded-xl text-xs font-bold ${
-                booksEnabled
-                  ? 'bg-green-600 text-white'
-                  : 'bg-red-600 text-white'
-              } disabled:opacity-50`}
-            >
-              {settingsLoading
-                ? 'Saving...'
-                : booksEnabled
-                  ? 'ON'
-                  : 'OFF'}
+            <button type="button" disabled={settingsLoading} onClick={toggleBooksEnabled}
+              className={`shrink-0 px-5 py-2.5 rounded-xl text-xs font-bold ${booksEnabled ? 'bg-green-600 text-white' : 'bg-red-600 text-white'} disabled:opacity-50`}>
+              {settingsLoading ? 'Saving...' : booksEnabled ? 'ON' : 'OFF'}
             </button>
           </div>
 
-          <form
-            onSubmit={saveBook}
-            className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 space-y-3"
-          >
-            <h3 className="text-sm font-bold text-orange-400">
-              📖 {bookId ? 'Edit Book' : 'Add New Book'}
-            </h3>
+          <div className="bg-[#16131c] p-4 rounded-2xl border border-gray-800">
+            <h3 className="text-sm font-bold text-orange-400">📚 READS MANAGEMENT</h3>
+            <p className="text-xs text-gray-400 mt-1">Books, chapters aur pages</p>
+          </div>
 
-            <input
-              className={inputClass}
-              value={bookTitle}
-              onChange={e => setBookTitle(e.target.value)}
-              placeholder="Book title"
-              required
-            />
-
-            <select
-              className={inputClass}
-              value={genre}
-              onChange={e => setGenre(e.target.value)}
-            >
-              {[
-                'Fantasy',
-                'Romance',
-                'Crime',
-                'Thriller',
-                'Horror',
-                'Mystery',
-                'Action',
-                'Drama',
-                'Sci-Fi',
-                'Comedy'
-              ].map(item => (
-                <option key={item}>{item}</option>
-              ))}
-            </select>
-
-            <textarea
-              className={inputClass}
-              value={description}
-              onChange={e => setDescription(e.target.value)}
-              placeholder="Book description"
-              rows={4}
-            />
-
-            <input
-              className={inputClass}
-              value={coverUrl}
-              onChange={e => setCoverUrl(e.target.value)}
-              placeholder="Cover image URL (optional)"
-            />
-
-            <label className="block text-xs text-gray-400">
-              Upload cover image
-              <input
-                ref={coverInputRef}
-                type="file"
-                accept="image/*"
-                onChange={e => setCoverFile(e.target.files?.[0] || null)}
-                className="block w-full mt-2 text-xs"
-              />
-            </label>
-
-            {coverFile && (
-              <p className="text-xs text-orange-400">{coverFile.name}</p>
-            )}
-
-            <button
-              disabled={loading}
-              className="w-full bg-orange-500 text-white rounded-xl p-3 text-xs font-bold"
-            >
-              {loading
-                ? 'Saving...'
-                : bookId
-                  ? 'Update Book'
-                  : 'Create Book'}
-            </button>
-
-            {bookId && (
-              <button
-                type="button"
-                onClick={resetBookForm}
-                className="w-full bg-gray-700 text-white rounded-xl p-3 text-xs"
-              >
-                Cancel Edit
+          {workflowMode === 'manage' && !bookId && (
+          <div className="grid grid-cols-1 gap-2">
+            {([
+              { id: 'new', icon: '＋', label: 'New Book', hint: 'Create a new book' },
+              { id: 'upload', icon: '↥', label: 'Upload Chapter', hint: 'Add chapters and pages to a book' },
+              { id: 'manage', icon: '✎', label: 'Manage Books', hint: 'Edit, publish or remove books' }
+            ] as const).map(item => (
+              <button key={item.id} type="button" onClick={() => { setWorkflowMode(item.id); resetBookForm(); }}
+                className="min-h-[68px] rounded-xl border border-white/8 bg-[#19161f] px-4 py-3 flex items-center gap-3 text-left transition-all hover:border-orange-500/50">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-500/10 text-xl text-orange-400">{item.icon}</span>
+                <span className="min-w-0 flex-1"><span className="block text-xs font-bold text-white">{item.label}</span><span className="mt-1 block text-[10px] font-normal text-gray-500">{item.hint}</span></span>
+                <span className="text-gray-600">›</span>
               </button>
-            )}
-          </form>
+            ))}
+          </div>
+          )}
 
-          <div className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 space-y-3">
-            <h3 className="text-sm font-bold text-orange-400">
-              📚 Your Books
-            </h3>
+          {workflowMode === 'new' && (
+            <form onSubmit={saveBook} className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 space-y-3">
+              <h3 className="text-sm font-bold text-orange-400">➕ CREATE NEW BOOK</h3>
+              <input className={inputClass} value={bookTitle} onChange={e => setBookTitle(e.target.value)} placeholder="Book title" required />
+              <select className={inputClass} value={genre} onChange={e => setGenre(e.target.value)}>
+                {['Fantasy','Romance','Crime','Thriller','Horror','Mystery','Action','Drama','Sci-Fi','Comedy'].map(item => <option key={item}>{item}</option>)}
+              </select>
+              <textarea className={inputClass} value={description} onChange={e => setDescription(e.target.value)} placeholder="Book description" rows={4} />
+              <input className={inputClass} value={coverUrl} onChange={e => setCoverUrl(e.target.value)} placeholder="Cover image URL (optional)" />
+              <label className="block text-xs text-gray-400">Select Book Cover
+                <input ref={coverInputRef} type="file" accept="image/*" onChange={e => setCoverFile(e.target.files?.[0] || null)} className="block w-full mt-2 text-xs" />
+              </label>
+              {coverFile && <p className="text-xs text-orange-400">{coverFile.name}</p>}
+              <button disabled={loading} className="w-full bg-orange-500 text-white rounded-xl p-3 text-xs font-bold">
+                {loading ? 'Saving...' : '✨ Create Book'}
+              </button>
+            </form>
+          )}
 
-            {loading && (
-              <p className="text-xs text-gray-400">Loading...</p>
-            )}
+          {workflowMode === 'upload' && (
+            <div className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 space-y-3">
+              <h3 className="text-sm font-bold text-orange-400">🎵 UPLOAD CHAPTER</h3>
+              <p className="text-xs text-gray-400">Pehle book select karo, phir usmein chapter aur pages add karo.</p>
+              {books.map(book => (
+                <div key={book.id} className="bg-[#0f0d13] border border-gray-800 rounded-xl p-3 flex items-center gap-3">
+                  {book.cover_url && <img src={book.cover_url} alt={book.title} className="w-12 h-16 object-cover rounded-lg" />}
+                  <div className="flex-1 min-w-0"><p className="text-sm text-white font-bold truncate">{book.title}</p><p className="text-xs text-gray-400">{book.genre}</p></div>
+                  <button type="button" onClick={() => openBook(book)} className="bg-orange-500 text-white rounded-lg px-3 py-2 text-xs font-bold">Upload</button>
+                </div>
+              ))}
+              {!books.length && !loading && <p className="text-xs text-gray-500">Pehle New Book mein book create karo.</p>}
+            </div>
+          )}
 
-            {books.map(book => (
-              <div
-                key={book.id}
-                className="bg-[#0f0d13] border border-gray-800 rounded-xl p-3 space-y-2"
-              >
-                <div className="flex gap-3">
-                  {book.cover_url && (
-                    <img
-                      src={book.cover_url}
-                      alt={book.title}
-                      className="w-16 h-20 object-cover rounded-lg"
-                    />
-                  )}
-
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm text-white font-bold">
-                      {book.title}
-                    </p>
-                    <p className="text-xs text-gray-400">{book.genre}</p>
-                    <p
-                      className={`text-xs mt-1 ${
-                        book.is_published
-                          ? 'text-green-400'
-                          : 'text-yellow-400'
-                      }`}
-                    >
-                      {book.is_published ? 'Published' : 'Draft'}
-                    </p>
+          {workflowMode === 'manage' && (
+            <div className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 space-y-3">
+              <h3 className="text-sm font-bold text-orange-400">✏️ EDIT / MANAGE BOOKS</h3>
+              {!bookId && <>
+              {loading && <p className="text-xs text-gray-400">Loading...</p>}
+              {books.map(book => (
+                <div key={book.id} className="bg-[#0f0d13] border border-gray-800 rounded-xl p-3 space-y-2">
+                  <div className="flex gap-3 items-center">
+                    {book.cover_url && <img src={book.cover_url} alt={book.title} className="w-12 h-16 object-cover rounded-lg" />}
+                    <div className="flex-1 min-w-0"><p className="text-sm text-white font-bold truncate">{book.title}</p><p className="text-xs text-gray-400">{book.genre} · {book.is_published ? 'Published' : 'Draft'}</p></div>
+                    <button type="button" onClick={() => openBook(book)} className="bg-orange-500 text-white rounded-lg px-3 py-2 text-xs font-bold">Manage</button>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    <button type="button" onClick={() => editBook(book)} className="bg-gray-700 text-white rounded-lg p-2 text-xs">Edit</button>
+                    <button type="button" onClick={() => toggleBookPublish(book)} className="bg-gray-700 text-white rounded-lg p-2 text-xs">{book.is_published ? 'Unpublish' : 'Publish'}</button>
+                    <button type="button" onClick={() => deleteBook(book)} className="bg-red-900 text-white rounded-lg p-2 text-xs">Delete</button>
                   </div>
                 </div>
-
-                <button
-                  onClick={() => openBook(book)}
-                  className="w-full bg-orange-500 text-white rounded-lg p-2 text-xs font-bold"
-                >
-                  Manage Book
-                </button>
-
-                <div className="grid grid-cols-3 gap-2">
-                  <button
-                    onClick={() => editBook(book)}
-                    className="bg-gray-700 text-white rounded-lg p-2 text-xs"
-                  >
-                    Edit
-                  </button>
-
-                  <button
-                    onClick={() => toggleBookPublish(book)}
-                    className="bg-gray-700 text-white rounded-lg p-2 text-xs"
-                  >
-                    {book.is_published ? 'Unpublish' : 'Publish'}
-                  </button>
-
-                  <button
-                    onClick={() => deleteBook(book)}
-                    className="bg-red-900 text-white rounded-lg p-2 text-xs"
-                  >
-                    Delete
-                  </button>
-                </div>
-              </div>
-            ))}
-
-            {!books.length && !loading && (
-              <p className="text-xs text-gray-500">
-                Abhi koi book nahi hai.
-              </p>
-            )}
-          </div>
+              ))}
+              {!books.length && !loading && <p className="text-xs text-gray-500">Abhi koi book nahi hai.</p>}
+              </>}
+              {bookId && (
+                <form onSubmit={saveBook} className="bg-[#0f0d13] p-3 rounded-xl border border-orange-500/40 space-y-3">
+                  <h4 className="text-sm text-orange-400 font-bold">✏️ Edit Book</h4>
+                  <input className={inputClass} value={bookTitle} onChange={e => setBookTitle(e.target.value)} placeholder="Book title" required />
+                  <select className={inputClass} value={genre} onChange={e => setGenre(e.target.value)}>{['Fantasy','Romance','Crime','Thriller','Horror','Mystery','Action','Drama','Sci-Fi','Comedy'].map(item => <option key={item}>{item}</option>)}</select>
+                  <textarea className={inputClass} value={description} onChange={e => setDescription(e.target.value)} placeholder="Book description" rows={4} />
+                  <input className={inputClass} value={coverUrl} onChange={e => setCoverUrl(e.target.value)} placeholder="Cover image URL (optional)" />
+                  <input ref={coverInputRef} type="file" accept="image/*" onChange={e => setCoverFile(e.target.files?.[0] || null)} className="w-full text-xs" />
+                  <button disabled={loading} className="w-full bg-orange-500 text-white rounded-xl p-3 text-xs font-bold">{loading ? 'Saving...' : 'Save Changes'}</button>
+                  <button type="button" onClick={resetBookForm} className="w-full bg-gray-700 text-white rounded-xl p-3 text-xs">Cancel</button>
+                </form>
+              )}
+            </div>
+          )}
         </>
       )}
             {selectedBook && (
@@ -1160,15 +1100,25 @@ export const BooksManagementTab: React.FC = () => {
                         ref={pageImageInputRef}
                         type="file"
                         accept="image/*"
-                        onChange={e => setPageImageFile(e.target.files?.[0] || null)}
+                        multiple={!editingPageId}
+                        onChange={e => {
+                          const files = Array.from(e.target.files || []);
+                          setPageImageFiles(files);
+                          setPageImageFile(files[0] || null);
+                        }}
                         className="block w-full mt-2 text-xs"
                       />
                     </label>
 
-                    {pageImageFile && (
-                      <p className="text-xs text-orange-400">
-                        {pageImageFile.name}
-                      </p>
+                    {(pageImageFiles.length > 0 || pageImageFile) && (
+                      <div className="text-xs text-orange-400 space-y-1">
+                        {(pageImageFiles.length > 0 ? pageImageFiles : [pageImageFile!]).map((file, index) => (
+                          <p key={`${file.name}-${index}`} className="break-all">{file.name}</p>
+                        ))}
+                        {pageImageFiles.length > 1 && (
+                          <p className="text-gray-400">{pageImageFiles.length} images selected · each image becomes a separate page in order.</p>
+                        )}
+                      </div>
                     )}
 
                     {pageImageUrl && (

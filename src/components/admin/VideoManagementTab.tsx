@@ -26,7 +26,9 @@ interface VideoEpisode {
 const inputClass =
   'w-full bg-[#0f0d13] border border-gray-800 rounded-xl p-3 text-xs text-white outline-none focus:border-orange-500';
 
-export const VideoManagementTab: React.FC = () => {
+interface VideoManagementTabProps { onBack: () => void; }
+
+export const VideoManagementTab: React.FC<VideoManagementTabProps> = ({ onBack }) => {
   const [seriesList, setSeriesList] = useState<VideoSeries[]>([]);
   const [episodes, setEpisodes] = useState<VideoEpisode[]>([]);
   const [selectedSeries, setSelectedSeries] =
@@ -55,6 +57,8 @@ export const VideoManagementTab: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
+  const [workflowMode, setWorkflowMode] = useState<'new' | 'upload' | 'manage'>('manage');
+  const [showEpisodeForm, setShowEpisodeForm] = useState(false);
 
   const videoInputRef = useRef<HTMLInputElement>(null);
   const posterInputRef = useRef<HTMLInputElement>(null);
@@ -118,6 +122,7 @@ export const VideoManagementTab: React.FC = () => {
     }
 
     setEpisodes(data || []);
+    setShowEpisodeForm(workflowMode === 'upload');
 
     const nextNumber = (data || []).reduce(
       (max, item) => Math.max(max, item.episode_number),
@@ -138,6 +143,7 @@ export const VideoManagementTab: React.FC = () => {
   };
 
   const resetEpisodeForm = () => {
+    setShowEpisodeForm(false);
     setEpisodeId('');
     setEpisodeTitle('');
     setEpisodeDescription('');
@@ -451,6 +457,7 @@ export const VideoManagementTab: React.FC = () => {
   };
     const editEpisode = (episode: VideoEpisode) => {
     setEpisodeId(episode.id);
+    setShowEpisodeForm(true);
     setEpisodeNumber(String(episode.episode_number));
     setEpisodeTitle(episode.title);
     setEpisodeDescription(episode.description || '');
@@ -559,32 +566,36 @@ export const VideoManagementTab: React.FC = () => {
     notify(nextValue ? 'Video system enabled.' : 'Video system disabled.');
   };
 
+  const handleAdminBack = () => {
+    if (selectedSeries) {
+      setSelectedSeries(null);
+      setSeriesId('');
+      setEpisodes([]);
+      resetEpisodeForm();
+      return;
+    }
+    if (editingSeriesId) {
+      resetSeriesForm();
+      setWorkflowMode('manage');
+      return;
+    }
+    if (workflowMode !== 'manage') {
+      setWorkflowMode('manage');
+      resetSeriesForm();
+      resetEpisodeForm();
+      return;
+    }
+    onBack();
+  };
+
   return (
     <div className="space-y-4">
-
-      <div className="bg-[#16131c] p-4 rounded-2xl border border-gray-800">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <h3 className="text-xs font-black text-orange-400">
-              🎬 VIDEO SYSTEM
-            </h3>
-            <p className="text-[10px] text-gray-400 mt-1">
-              {isVideoEnabled ? 'Video system is ON' : 'Video system is OFF'}
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={toggleVideoSystem}
-            className={`px-4 py-2 rounded-xl text-xs font-bold ${
-              isVideoEnabled
-                ? 'bg-green-700 text-white'
-                : 'bg-red-700 text-white'
-            }`}
-          >
-            {isVideoEnabled ? '🟢 ON' : '🔴 OFF'}
-          </button>
+      <div className="flex items-center justify-between">
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-orange-400">Video workspace</p>
+          <h3 className="mt-1 text-lg font-bold text-white">{selectedSeries ? selectedSeries.title : editingSeriesId ? 'Edit video series' : workflowMode === 'new' ? 'Create video series' : workflowMode === 'upload' ? 'Upload episode' : 'Video management'}</h3>
         </div>
+        <button type="button" onClick={handleAdminBack} className="rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2 text-xs font-semibold text-gray-300 hover:border-orange-400/40">← Back</button>
       </div>
 
       {message && (
@@ -593,179 +604,208 @@ export const VideoManagementTab: React.FC = () => {
         </div>
       )}
 
-      <form
-        onSubmit={saveSeries}
-        className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 space-y-3"
-      >
-        <h3 className="text-xs font-bold text-orange-400">
-          {editingSeriesId ? '✏️ EDIT VIDEO SERIES' : '➕ CREATE VIDEO SERIES'}
-        </h3>
-
-        <input
-          value={seriesTitle}
-          onChange={e => setSeriesTitle(e.target.value)}
-          placeholder="Series title"
-          className={inputClass}
-          required
-        />
-
-        <select
-          value={genre}
-          onChange={e => setGenre(e.target.value)}
-          className={inputClass}
-        >
-          {[
-            'Action', 'Fantasy', 'Romance', 'Thriller',
-            'Horror', 'Mystery', 'Drama', 'Comedy',
-            'Sci-Fi', 'Crime'
-          ].map(item => (
-            <option key={item} value={item}>{item}</option>
-          ))}
-        </select>
-
-        <textarea
-          value={description}
-          onChange={e => setDescription(e.target.value)}
-          placeholder="Series description"
-          className={inputClass}
-          rows={3}
-        />
-
-        <div className="border border-dashed border-orange-500/50 rounded-xl p-3 space-y-2">
-          <label className="text-[10px] text-gray-400 block">
-            Series Poster — gallery se upload
-          </label>
-
-          <input
-            ref={posterInputRef}
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            onChange={e => setPosterFile(e.target.files?.[0] || null)}
-            className="w-full text-xs text-gray-300 file:bg-orange-500 file:text-white file:border-0 file:rounded-lg file:px-3 file:py-2"
-          />
-
-          {posterFile && (
-            <p className="text-[10px] text-orange-400">
-              Selected: {posterFile.name}
+      <div className="bg-[#16131c] p-4 rounded-2xl border border-gray-800">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h3 className="text-xs font-black text-orange-400">🎬 VIDEO SYSTEM</h3>
+            <p className="text-[10px] text-gray-400 mt-1">
+              {isVideoEnabled ? 'Video system is ON' : 'Video system is OFF'}
             </p>
-          )}
-
-          {posterUrl && !posterFile && (
-            <img
-              src={posterUrl}
-              alt="Current series poster"
-              className="w-20 h-24 rounded-lg object-cover"
-            />
-          )}
-
-          <p className="text-[10px] text-gray-500">
-            JPG, PNG, WEBP supported. New upload replaces the poster.
-          </p>
-        </div>
-
-        <div className="flex gap-2">
-          <button
-            disabled={saving}
-            className="flex-1 bg-orange-500 text-white rounded-xl py-3 text-xs font-bold disabled:opacity-50"
-          >
-            {saving ? 'Saving...' : editingSeriesId ? 'Update Series' : 'Create Series'}
+          </div>
+          <button type="button" onClick={toggleVideoSystem}
+            className={`px-4 py-2 rounded-xl text-xs font-bold ${isVideoEnabled ? 'bg-green-700 text-white' : 'bg-red-700 text-white'}`}>
+            {isVideoEnabled ? '🟢 ON' : '🔴 OFF'}
           </button>
-
-          {editingSeriesId && (
-            <button
-              type="button"
-              onClick={resetSeriesForm}
-              className="px-4 bg-gray-700 text-white rounded-xl text-xs"
-            >
-              Cancel
-            </button>
-          )}
         </div>
-      </form>
-            <div className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 space-y-3">
-        <h3 className="text-xs font-bold text-orange-400">
-          📚 VIDEO SERIES ({seriesList.length})
-        </h3>
-
-        {loading ? (
-          <p className="text-xs text-gray-400">Loading...</p>
-        ) : seriesList.length === 0 ? (
-          <p className="text-xs text-gray-400">
-            No video series created yet.
-          </p>
-        ) : (
-          seriesList.map(series => (
-            <div
-              key={series.id}
-              className="bg-[#0f0d13] border border-gray-800 rounded-xl p-3 space-y-2"
-            >
-              <div className="flex gap-3">
-                {series.poster_url && (
-                  <img
-                    src={series.poster_url}
-                    alt={series.title}
-                    className="w-16 h-20 object-cover rounded-lg"
-                  />
-                )}
-
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs font-bold text-white">
-                    {series.title}
-                  </p>
-
-                  <p className="text-[10px] text-gray-400">
-                    {series.genre || 'Video'}
-                  </p>
-
-                  <p className="text-[10px] mt-1">
-                    {series.is_published
-                      ? '🟢 Published'
-                      : '🟡 Unpublished'}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => loadEpisodes(series.id)}
-                  className="bg-orange-600 text-white rounded-lg px-3 py-2 text-[10px] font-bold"
-                >
-                  Manage Episodes
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => editSeries(series)}
-                  className="bg-gray-700 text-white rounded-lg px-3 py-2 text-[10px]"
-                >
-                  Edit
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => toggleSeriesPublish(series)}
-                  className="bg-blue-800 text-white rounded-lg px-3 py-2 text-[10px]"
-                >
-                  {series.is_published ? 'Unpublish' : 'Publish'}
-                </button>
-
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={() => deleteSeries(series)}
-                  className="bg-red-900 text-white rounded-lg px-3 py-2 text-[10px]"
-                >
-                  Delete
-                </button>
-              </div>
-            </div>
-          ))
-        )}
       </div>
 
-      {selectedSeries && (
+      <div className="bg-[#16131c] p-4 rounded-2xl border border-gray-800">
+        <h3 className="text-sm font-black text-orange-400">🎬 VIDEO MANAGEMENT</h3>
+        <p className="text-[10px] text-gray-400 mt-1">Video series and episodes</p>
+      </div>
+
+      {workflowMode === 'manage' && !editingSeriesId && !selectedSeries && (
+      <div className="grid grid-cols-1 gap-2">
+        {([
+          { id: 'new', icon: '＋', label: 'New Video Series', hint: 'Create a series and add its details' },
+          { id: 'upload', icon: '↥', label: 'Upload Episode', hint: 'Choose a series and upload its next episode' },
+          { id: 'manage', icon: '✎', label: 'Manage Videos', hint: 'Edit series and manage episodes' }
+        ] as const).map(item => (
+          <button key={item.id} type="button"
+            onClick={() => {
+              setWorkflowMode(item.id);
+              setSelectedSeries(null);
+              setSeriesId('');
+              setEpisodes([]);
+              setShowEpisodeForm(false);
+              resetSeriesForm();
+              resetEpisodeForm();
+            }}
+            className="min-h-[68px] rounded-xl border border-white/8 bg-[#19161f] px-4 py-3 flex items-center gap-3 text-left transition-all hover:border-orange-500/50">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-500/10 text-xl text-orange-400">{item.icon}</span>
+            <span className="min-w-0 flex-1"><span className="block text-xs font-bold text-white">{item.label}</span><span className="mt-1 block text-[10px] font-normal text-gray-500">{item.hint}</span></span>
+            <span className="text-gray-600">›</span>
+          </button>
+        ))}
+      </div>
+      )}
+
+      {(workflowMode === 'new' || (workflowMode === 'manage' && editingSeriesId !== '')) && (
+        <form
+          onSubmit={saveSeries}
+          className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 space-y-3"
+        >
+          <h3 className="text-xs font-bold text-orange-400">
+            {editingSeriesId ? '✏️ EDIT VIDEO SERIES' : '➕ CREATE VIDEO SERIES'}
+          </h3>
+  
+          <input
+            value={seriesTitle}
+            onChange={e => setSeriesTitle(e.target.value)}
+            placeholder="Series title"
+            className={inputClass}
+            required
+          />
+  
+          <select
+            value={genre}
+            onChange={e => setGenre(e.target.value)}
+            className={inputClass}
+          >
+            {[
+              'Action', 'Fantasy', 'Romance', 'Thriller',
+              'Horror', 'Mystery', 'Drama', 'Comedy',
+              'Sci-Fi', 'Crime'
+            ].map(item => (
+              <option key={item} value={item}>{item}</option>
+            ))}
+          </select>
+  
+          <textarea
+            value={description}
+            onChange={e => setDescription(e.target.value)}
+            placeholder="Series description"
+            className={inputClass}
+            rows={3}
+          />
+  
+          <div className="border border-dashed border-orange-500/50 rounded-xl p-3 space-y-2">
+            <label className="text-[10px] text-gray-400 block">
+              Series Poster — URL ya direct upload
+            </label>
+
+            <input
+              type="url"
+              value={posterUrl}
+              onChange={e => {
+                setPosterUrl(e.target.value);
+                if (e.target.value) setPosterFile(null);
+              }}
+              placeholder="Paste poster image URL (https://...)"
+              className={inputClass}
+            />
+            <p className="text-center text-[10px] text-gray-500">— OR DIRECT UPLOAD —</p>
+  
+            <input
+              ref={posterInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={e => setPosterFile(e.target.files?.[0] || null)}
+              className="w-full text-xs text-gray-300 file:bg-orange-500 file:text-white file:border-0 file:rounded-lg file:px-3 file:py-2"
+            />
+  
+            {posterFile && (
+              <p className="text-[10px] text-orange-400">
+                Selected: {posterFile.name}
+              </p>
+            )}
+  
+            {posterUrl && !posterFile && (
+              <img
+                src={posterUrl}
+                alt="Current series poster"
+                className="w-20 h-24 rounded-lg object-cover"
+              />
+            )}
+  
+            <p className="text-[10px] text-gray-500">
+              JPG, PNG, WEBP supported. New upload replaces the poster.
+            </p>
+          </div>
+  
+          <div className="flex gap-2">
+            <button
+              disabled={saving}
+              className="flex-1 bg-orange-500 text-white rounded-xl py-3 text-xs font-bold disabled:opacity-50"
+            >
+              {saving ? 'Saving...' : editingSeriesId ? 'Update Series' : 'Create Series'}
+            </button>
+  
+            {editingSeriesId && (
+              <button
+                type="button"
+                onClick={resetSeriesForm}
+                className="px-4 bg-gray-700 text-white rounded-xl text-xs"
+              >
+                Cancel
+              </button>
+            )}
+          </div>
+        </form>
+        
+      )}
+
+      {workflowMode === 'manage' && !selectedSeries && !editingSeriesId && (
+        <div className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 space-y-3">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-xs font-bold text-orange-400">⚙️ MANAGE VIDEOS & EPISODES</h3>
+              <p className="text-[10px] text-gray-400 mt-1">Edit series or manage episodes</p>
+            </div>
+            <button type="button" onClick={loadData} className="text-[10px] bg-orange-500/20 text-orange-400 px-3 py-2 rounded-lg">🔄 Refresh</button>
+          </div>
+          {loading ? <p className="text-xs text-gray-400">Loading...</p> : seriesList.length === 0 ? (
+            <p className="text-xs text-gray-400">No video series created yet.</p>
+          ) : seriesList.map(series => (
+              <div key={series.id} className="bg-[#0f0d13] border border-gray-800 rounded-xl p-3 flex items-center gap-3">
+                {series.poster_url && <img src={series.poster_url} alt={series.title} className="w-14 h-16 object-cover rounded-lg" />}
+                <div className="flex-1 min-w-0">
+                  <p className="text-xs font-bold text-white truncate">{series.title}</p>
+                  <p className="text-[10px] text-orange-400">{series.genre || 'Video'} · {series.is_published ? 'Published' : 'Draft'}</p>
+                </div>
+                <div className="flex flex-wrap items-center justify-end gap-1.5">
+                  <button type="button" onClick={() => editSeries(series)} className="bg-orange-500/20 text-orange-400 rounded-lg px-3 py-2 text-[10px] font-bold">Edit</button>
+                  <button type="button" onClick={() => loadEpisodes(series.id)} className="bg-slate-700 text-white rounded-lg px-3 py-2 text-[10px] font-bold">Episodes</button>
+                  <button type="button" disabled={saving} onClick={() => toggleSeriesPublish(series)} className="bg-blue-800/80 text-white rounded-lg px-3 py-2 text-[10px] font-bold disabled:opacity-50">{series.is_published ? 'Unpublish' : 'Publish'}</button>
+                  <button type="button" disabled={saving} onClick={() => deleteSeries(series)} className="bg-red-900/80 text-white rounded-lg px-3 py-2 text-[10px] font-bold disabled:opacity-50">Delete</button>
+                </div>
+              </div>
+          ))}
+        </div>
+      )}
+
+
+      {workflowMode === 'upload' && !selectedSeries && (
+        <div className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 space-y-3">
+          <h3 className="text-xs font-bold text-orange-400">🎬 SELECT VIDEO SERIES</h3>
+          <p className="text-[10px] text-gray-400">Choose a series to upload its next episode.</p>
+          {loading ? <p className="text-xs text-gray-400">Loading...</p> : seriesList.map(series => (
+            <div key={series.id} className="bg-[#0f0d13] border border-gray-800 rounded-xl p-3 flex items-center gap-3">
+              {series.poster_url && <img src={series.poster_url} alt={series.title} className="w-12 h-16 object-cover rounded-lg" />}
+              <div className="flex-1 min-w-0"><p className="text-xs font-bold text-white truncate">{series.title}</p><p className="text-[10px] text-gray-400">{series.genre || 'Video'}</p></div>
+              <button type="button" onClick={() => loadEpisodes(series.id)} className="bg-orange-500 text-white rounded-lg px-3 py-2 text-[10px] font-bold">Select</button>
+            </div>
+          ))}
+          {!loading && seriesList.length === 0 && <p className="text-xs text-gray-400">Pehle New Video mein series create karo.</p>}
+        </div>
+      )}
+      {selectedSeries && (workflowMode === 'upload' || workflowMode === 'manage') && (
         <>
+          <div className="flex items-center justify-between bg-[#16131c] p-3 rounded-xl border border-gray-800">
+            <div><p className="text-xs font-bold text-white">{selectedSeries.title}</p><p className="text-[10px] text-gray-400">{workflowMode === 'upload' ? 'Upload next episode' : 'Manage episodes'}</p></div>
+            <button type="button" onClick={() => { setSelectedSeries(null); setSeriesId(''); setEpisodes([]); resetEpisodeForm(); }} className="text-xs text-orange-400 font-bold">Change series</button>
+          </div>
+          {(workflowMode === 'upload' || showEpisodeForm || episodeId !== '') && (
           <form
             onSubmit={saveEpisode}
             className="bg-[#16131c] p-4 rounded-2xl border border-orange-500/40 space-y-3"
@@ -940,11 +980,14 @@ export const VideoManagementTab: React.FC = () => {
               )}
             </div>
           </form>
+          )}
 
+          {workflowMode === 'manage' && !showEpisodeForm && (
           <div className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 space-y-3">
-            <h3 className="text-xs font-bold text-orange-400">
-              EPISODES ({episodes.length})
-            </h3>
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-bold text-orange-400">EPISODES ({episodes.length})</h3>
+              <button type="button" onClick={() => { resetEpisodeForm(); setShowEpisodeForm(true); }} className="bg-orange-500 text-white rounded-lg px-3 py-2 text-[10px] font-bold">+ Add Episode</button>
+            </div>
 
             {episodes.map(episode => (
               <div
@@ -990,6 +1033,7 @@ export const VideoManagementTab: React.FC = () => {
               </div>
             ))}
           </div>
+          )}
         </>
       )}
     </div>

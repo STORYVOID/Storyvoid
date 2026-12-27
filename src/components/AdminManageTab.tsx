@@ -17,6 +17,7 @@ export const AdminManageTab: React.FC<AdminManageTabProps> = ({ stories, fetchSt
   const [newGenre, setNewGenre] = useState('Fantasy');
   const [newDescription, setNewDescription] = useState('');
   const [newPosterUrl, setNewPosterUrl] = useState('');
+  const [newPosterFile, setNewPosterFile] = useState<File | null>(null);
 
   // Episode Edit form state
   const [newEpTitle, setNewEpTitle] = useState('');
@@ -50,6 +51,7 @@ export const AdminManageTab: React.FC<AdminManageTabProps> = ({ stories, fetchSt
     setNewGenre(series.genre);
     setNewDescription(series.description || '');
     setNewPosterUrl(series.poster_url || '');
+    setNewPosterFile(null);
   };
 
   const handleUpdateStory = async (e: React.FormEvent) => {
@@ -58,17 +60,38 @@ export const AdminManageTab: React.FC<AdminManageTabProps> = ({ stories, fetchSt
 
     try {
       setLoading(true);
+      let finalPosterUrl = newPosterUrl.trim();
+      let uploadedPosterPath: string | null = null;
+
+      if (newPosterFile) {
+        if (!newPosterFile.type.startsWith('image/')) {
+          throw new Error('Valid poster image select karo.');
+        }
+        const extension = newPosterFile.name.split('.').pop()?.toLowerCase() || 'jpg';
+        const path = `posters/manage-${Date.now()}.${extension}`;
+        const { error: uploadError } = await supabase.storage
+          .from('Episode')
+          .upload(path, newPosterFile, { contentType: newPosterFile.type, upsert: false });
+        if (uploadError) throw uploadError;
+        uploadedPosterPath = path;
+        finalPosterUrl = supabase.storage.from('Episode').getPublicUrl(path).data.publicUrl;
+      }
+
       const { error } = await supabase
         .from('stories')
         .update({
           title: newTitle,
           genre: newGenre,
           description: newDescription,
-          poster_url: newPosterUrl
+          poster_url: finalPosterUrl
         })
         .eq('title', editingStory.title);
 
-      if (error) throw error;
+      if (error) {
+        if (uploadedPosterPath) await supabase.storage.from('Episode').remove([uploadedPosterPath]);
+        throw error;
+      }
+      setNewPosterFile(null);
 
       setSuccessMessage('Series updated successfully!');
       setEditingStory(null);
@@ -163,7 +186,10 @@ export const AdminManageTab: React.FC<AdminManageTabProps> = ({ stories, fetchSt
             </div>
             <div>
               <label className="text-[10px] text-gray-400">Poster Image URL</label>
-              <input type="text" value={newPosterUrl} onChange={e => setNewPosterUrl(e.target.value)} className="w-full bg-[#16131c] border border-gray-800 rounded-xl p-2.5 text-xs text-white outline-none mt-1" />
+              <input type="url" value={newPosterUrl} onChange={e => { setNewPosterUrl(e.target.value); if (e.target.value) setNewPosterFile(null); }} className="w-full bg-[#16131c] border border-gray-800 rounded-xl p-2.5 text-xs text-white outline-none mt-1" placeholder="https://..." />
+              <p className="text-center text-[10px] text-gray-500 mt-2">— OR DIRECT UPLOAD —</p>
+              <input type="file" accept="image/*" onChange={e => setNewPosterFile(e.target.files?.[0] || null)} className="w-full text-xs text-gray-300 mt-2" />
+              {newPosterFile && <p className="text-[10px] text-orange-400 mt-1">Selected: {newPosterFile.name}</p>}
             </div>
           </div>
 
