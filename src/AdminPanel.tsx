@@ -163,10 +163,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </div>
               <div className="hidden h-12 w-12 items-center justify-center rounded-xl border border-orange-400/20 bg-orange-400/10 text-xl text-orange-300 sm:flex">SV</div>
             </div>
-            <div className="mt-5 grid grid-cols-2 gap-2">
-              <div className="rounded-xl bg-black/20 px-3 py-2.5"><p className="text-lg font-bold text-white">{uniqueSeriesNames.length}</p><p className="text-[10px] text-gray-500">Story series</p></div>
-              <div className="rounded-xl bg-black/20 px-3 py-2.5"><p className="text-lg font-bold text-white">{stories.length}</p><p className="text-[10px] text-gray-500">Audio episodes</p></div>
-            </div>
+
           </section>
           <section className="space-y-3">
             <div><h3 className="text-sm font-bold text-white">Content</h3><p className="mt-0.5 text-[10px] text-gray-500">Create and manage your library</p></div>
