@@ -563,31 +563,6 @@ export const VideoManagementTab: React.FC = () => {
   return (
     <div className="space-y-4">
 
-      <div className="bg-[#16131c] p-4 rounded-2xl border border-gray-800">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <h3 className="text-xs font-black text-orange-400">
-              🎬 VIDEO SYSTEM
-            </h3>
-            <p className="text-[10px] text-gray-400 mt-1">
-              {isVideoEnabled ? 'Video system is ON' : 'Video system is OFF'}
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={toggleVideoSystem}
-            className={`px-4 py-2 rounded-xl text-xs font-bold ${
-              isVideoEnabled
-                ? 'bg-green-700 text-white'
-                : 'bg-red-700 text-white'
-            }`}
-          >
-            {isVideoEnabled ? '🟢 ON' : '🔴 OFF'}
-          </button>
-        </div>
-      </div>
-
       {message && (
         <div className="bg-[#2a1c12] border border-orange-500/40 rounded-xl p-3 text-xs text-orange-300">
           {message}
@@ -636,7 +611,7 @@ export const VideoManagementTab: React.FC = () => {
         ))}
       </div>
 
-      {workflowMode === 'new' && (
+      {(workflowMode === 'new' || (workflowMode === 'manage' && editingSeriesId !== '')) && (
         <form
           onSubmit={saveSeries}
           className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 space-y-3"
