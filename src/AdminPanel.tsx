@@ -188,10 +188,25 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
 
             {/* STORIES HUB */}
       {activeSection === 'story' && (
-        <div className="grid grid-cols-1 gap-2">
-          <button type="button" onClick={() => setActiveSection('story-new')} className="w-full bg-[#16131c] border border-gray-800 rounded-xl p-4 text-left flex items-center justify-between"><span className="text-sm font-bold text-white">＋ New Story</span><span className="text-orange-400">›</span></button>
-          <button type="button" onClick={() => setActiveSection('story-episode')} className="w-full bg-[#16131c] border border-gray-800 rounded-xl p-4 text-left flex items-center justify-between"><span className="text-sm font-bold text-white">＋ Add Episode</span><span className="text-orange-400">›</span></button>
-          <button type="button" onClick={() => setActiveSection('story-manage')} className="w-full bg-[#16131c] border border-gray-800 rounded-xl p-4 text-left flex items-center justify-between"><span className="text-sm font-bold text-white">Manage Stories & Episodes</span><span className="text-orange-400">›</span></button>
+        <div className="space-y-3">
+          <div className="rounded-2xl border border-white/8 bg-[#19161f] p-4">
+            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-orange-400">Audio library</p>
+            <h3 className="mt-1 text-lg font-black text-white">Stories</h3>
+            <p className="mt-1 text-[11px] text-gray-500">Create, add episodes or update your existing stories.</p>
+          </div>
+          <div className="grid grid-cols-1 gap-2">
+            {[
+              { id: 'story-new' as AdminSection, icon: '＋', title: 'New Story', hint: 'Create a story and upload its first episode' },
+              { id: 'story-episode' as AdminSection, icon: '♫', title: 'Add Episode', hint: 'Add the next episode to an existing story' },
+              { id: 'story-manage' as AdminSection, icon: '✎', title: 'Manage Stories', hint: 'Edit story details and existing episodes' }
+            ].map(item => (
+              <button key={item.id} type="button" onClick={() => setActiveSection(item.id)} className="min-h-[68px] rounded-xl border border-white/8 bg-[#19161f] px-4 py-3 flex items-center gap-3 text-left transition-all hover:border-orange-500/50">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-500/10 text-xl text-orange-400">{item.icon}</span>
+                <span className="min-w-0 flex-1"><span className="block text-xs font-bold text-white">{item.title}</span><span className="mt-1 block text-[10px] text-gray-500">{item.hint}</span></span>
+                <span className="text-gray-600">›</span>
+              </button>
+            ))}
+          </div>
         </div>
       )}
       {activeSection === 'story-new' && <div className="space-y-3"><NewStoryTab fetchStories={fetchStories} setSuccessMessage={setSuccessMessage} /></div>}
