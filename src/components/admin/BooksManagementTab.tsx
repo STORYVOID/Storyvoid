@@ -42,6 +42,7 @@ export const BooksManagementTab: React.FC = () => {
   const [pages, setPages] = useState<Page[]>([]);
 
   const [selectedBook, setSelectedBook] = useState<Book | null>(null);
+  const [workflowMode, setWorkflowMode] = useState<'new' | 'upload' | 'manage'>('new');
   const [selectedChapter, setSelectedChapter] = useState<Chapter | null>(null);
   const [section, setSection] = useState<'chapters' | 'music'>('chapters');
 
@@ -636,204 +637,106 @@ export const BooksManagementTab: React.FC = () => {
         <>
           <div className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 flex items-center justify-between gap-3">
             <div>
-              <h3 className="text-sm font-bold text-white">
-                📖 Books System
-              </h3>
+              <h3 className="text-sm font-bold text-white">📖 Books System</h3>
               <p className="text-[11px] text-gray-400 mt-1">
-                {booksEnabled
-                  ? 'Users app mein books dekh aur padh sakte hain.'
-                  : 'Books users ke liye filhaal band hain.'}
+                {booksEnabled ? 'Users app mein books dekh aur padh sakte hain.' : 'Books users ke liye filhaal band hain.'}
               </p>
             </div>
-
-            <button
-              type="button"
-              disabled={settingsLoading}
-              onClick={toggleBooksEnabled}
-              className={`shrink-0 px-5 py-2.5 rounded-xl text-xs font-bold ${
-                booksEnabled
-                  ? 'bg-green-600 text-white'
-                  : 'bg-red-600 text-white'
-              } disabled:opacity-50`}
-            >
-              {settingsLoading
-                ? 'Saving...'
-                : booksEnabled
-                  ? 'ON'
-                  : 'OFF'}
+            <button type="button" disabled={settingsLoading} onClick={toggleBooksEnabled}
+              className={`shrink-0 px-5 py-2.5 rounded-xl text-xs font-bold ${booksEnabled ? 'bg-green-600 text-white' : 'bg-red-600 text-white'} disabled:opacity-50`}>
+              {settingsLoading ? 'Saving...' : booksEnabled ? 'ON' : 'OFF'}
             </button>
           </div>
 
-          <form
-            onSubmit={saveBook}
-            className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 space-y-3"
-          >
-            <h3 className="text-sm font-bold text-orange-400">
-              📖 {bookId ? 'Edit Book' : 'Add New Book'}
-            </h3>
+          <div className="bg-[#16131c] p-4 rounded-2xl border border-gray-800">
+            <h3 className="text-sm font-bold text-orange-400">📚 READS MANAGEMENT</h3>
+            <p className="text-xs text-gray-400 mt-1">Books, chapters aur pages</p>
+          </div>
 
-            <input
-              className={inputClass}
-              value={bookTitle}
-              onChange={e => setBookTitle(e.target.value)}
-              placeholder="Book title"
-              required
-            />
-
-            <select
-              className={inputClass}
-              value={genre}
-              onChange={e => setGenre(e.target.value)}
-            >
-              {[
-                'Fantasy',
-                'Romance',
-                'Crime',
-                'Thriller',
-                'Horror',
-                'Mystery',
-                'Action',
-                'Drama',
-                'Sci-Fi',
-                'Comedy'
-              ].map(item => (
-                <option key={item}>{item}</option>
-              ))}
-            </select>
-
-            <textarea
-              className={inputClass}
-              value={description}
-              onChange={e => setDescription(e.target.value)}
-              placeholder="Book description"
-              rows={4}
-            />
-
-            <input
-              className={inputClass}
-              value={coverUrl}
-              onChange={e => setCoverUrl(e.target.value)}
-              placeholder="Cover image URL (optional)"
-            />
-
-            <label className="block text-xs text-gray-400">
-              Upload cover image
-              <input
-                ref={coverInputRef}
-                type="file"
-                accept="image/*"
-                onChange={e => setCoverFile(e.target.files?.[0] || null)}
-                className="block w-full mt-2 text-xs"
-              />
-            </label>
-
-            {coverFile && (
-              <p className="text-xs text-orange-400">{coverFile.name}</p>
-            )}
-
-            <button
-              disabled={loading}
-              className="w-full bg-orange-500 text-white rounded-xl p-3 text-xs font-bold"
-            >
-              {loading
-                ? 'Saving...'
-                : bookId
-                  ? 'Update Book'
-                  : 'Create Book'}
-            </button>
-
-            {bookId && (
-              <button
-                type="button"
-                onClick={resetBookForm}
-                className="w-full bg-gray-700 text-white rounded-xl p-3 text-xs"
-              >
-                Cancel Edit
+          <div className="grid grid-cols-3 gap-2">
+            {([
+              { id: 'new', icon: '➕', label: 'New Book' },
+              { id: 'upload', icon: '🎵', label: 'Upload Chapter' },
+              { id: 'manage', icon: '✏️', label: 'Edit / Manage' }
+            ] as const).map(item => (
+              <button key={item.id} type="button" onClick={() => { setWorkflowMode(item.id); resetBookForm(); }}
+                className={`min-h-24 rounded-2xl border p-3 flex flex-col items-center justify-center gap-2 text-xs font-bold transition-all ${workflowMode === item.id ? 'bg-orange-500/20 border-orange-500 text-orange-400' : 'bg-[#16131c] border-gray-800 text-gray-300'}`}>
+                <span className="text-2xl">{item.icon}</span>
+                <span>{item.label}</span>
               </button>
-            )}
-          </form>
+            ))}
+          </div>
 
-          <div className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 space-y-3">
-            <h3 className="text-sm font-bold text-orange-400">
-              📚 Your Books
-            </h3>
+          {workflowMode === 'new' && (
+            <form onSubmit={saveBook} className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 space-y-3">
+              <h3 className="text-sm font-bold text-orange-400">➕ CREATE NEW BOOK</h3>
+              <input className={inputClass} value={bookTitle} onChange={e => setBookTitle(e.target.value)} placeholder="Book title" required />
+              <select className={inputClass} value={genre} onChange={e => setGenre(e.target.value)}>
+                {['Fantasy','Romance','Crime','Thriller','Horror','Mystery','Action','Drama','Sci-Fi','Comedy'].map(item => <option key={item}>{item}</option>)}
+              </select>
+              <textarea className={inputClass} value={description} onChange={e => setDescription(e.target.value)} placeholder="Book description" rows={4} />
+              <input className={inputClass} value={coverUrl} onChange={e => setCoverUrl(e.target.value)} placeholder="Cover image URL (optional)" />
+              <label className="block text-xs text-gray-400">Select Book Cover
+                <input ref={coverInputRef} type="file" accept="image/*" onChange={e => setCoverFile(e.target.files?.[0] || null)} className="block w-full mt-2 text-xs" />
+              </label>
+              {coverFile && <p className="text-xs text-orange-400">{coverFile.name}</p>}
+              <button disabled={loading} className="w-full bg-orange-500 text-white rounded-xl p-3 text-xs font-bold">
+                {loading ? 'Saving...' : '✨ Create Book'}
+              </button>
+            </form>
+          )}
 
-            {loading && (
-              <p className="text-xs text-gray-400">Loading...</p>
-            )}
+          {workflowMode === 'upload' && (
+            <div className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 space-y-3">
+              <h3 className="text-sm font-bold text-orange-400">🎵 UPLOAD CHAPTER</h3>
+              <p className="text-xs text-gray-400">Pehle book select karo, phir usmein chapter aur pages add karo.</p>
+              {books.map(book => (
+                <div key={book.id} className="bg-[#0f0d13] border border-gray-800 rounded-xl p-3 flex items-center gap-3">
+                  {book.cover_url && <img src={book.cover_url} alt={book.title} className="w-12 h-16 object-cover rounded-lg" />}
+                  <div className="flex-1 min-w-0"><p className="text-sm text-white font-bold truncate">{book.title}</p><p className="text-xs text-gray-400">{book.genre}</p></div>
+                  <button type="button" onClick={() => openBook(book)} className="bg-orange-500 text-white rounded-lg px-3 py-2 text-xs font-bold">Upload</button>
+                </div>
+              ))}
+              {!books.length && !loading && <p className="text-xs text-gray-500">Pehle New Book mein book create karo.</p>}
+            </div>
+          )}
 
-            {books.map(book => (
-              <div
-                key={book.id}
-                className="bg-[#0f0d13] border border-gray-800 rounded-xl p-3 space-y-2"
-              >
-                <div className="flex gap-3">
-                  {book.cover_url && (
-                    <img
-                      src={book.cover_url}
-                      alt={book.title}
-                      className="w-16 h-20 object-cover rounded-lg"
-                    />
-                  )}
-
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm text-white font-bold">
-                      {book.title}
-                    </p>
-                    <p className="text-xs text-gray-400">{book.genre}</p>
-                    <p
-                      className={`text-xs mt-1 ${
-                        book.is_published
-                          ? 'text-green-400'
-                          : 'text-yellow-400'
-                      }`}
-                    >
-                      {book.is_published ? 'Published' : 'Draft'}
-                    </p>
+          {workflowMode === 'manage' && (
+            <div className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 space-y-3">
+              <h3 className="text-sm font-bold text-orange-400">✏️ EDIT / MANAGE BOOKS</h3>
+              {loading && <p className="text-xs text-gray-400">Loading...</p>}
+              {books.map(book => (
+                <div key={book.id} className="bg-[#0f0d13] border border-gray-800 rounded-xl p-3 space-y-2">
+                  <div className="flex gap-3 items-center">
+                    {book.cover_url && <img src={book.cover_url} alt={book.title} className="w-12 h-16 object-cover rounded-lg" />}
+                    <div className="flex-1 min-w-0"><p className="text-sm text-white font-bold truncate">{book.title}</p><p className="text-xs text-gray-400">{book.genre} · {book.is_published ? 'Published' : 'Draft'}</p></div>
+                    <button type="button" onClick={() => openBook(book)} className="bg-orange-500 text-white rounded-lg px-3 py-2 text-xs font-bold">Manage</button>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    <button type="button" onClick={() => editBook(book)} className="bg-gray-700 text-white rounded-lg p-2 text-xs">Edit</button>
+                    <button type="button" onClick={() => toggleBookPublish(book)} className="bg-gray-700 text-white rounded-lg p-2 text-xs">{book.is_published ? 'Unpublish' : 'Publish'}</button>
+                    <button type="button" onClick={() => deleteBook(book)} className="bg-red-900 text-white rounded-lg p-2 text-xs">Delete</button>
                   </div>
                 </div>
-
-                <button
-                  onClick={() => openBook(book)}
-                  className="w-full bg-orange-500 text-white rounded-lg p-2 text-xs font-bold"
-                >
-                  Manage Book
-                </button>
-
-                <div className="grid grid-cols-3 gap-2">
-                  <button
-                    onClick={() => editBook(book)}
-                    className="bg-gray-700 text-white rounded-lg p-2 text-xs"
-                  >
-                    Edit
-                  </button>
-
-                  <button
-                    onClick={() => toggleBookPublish(book)}
-                    className="bg-gray-700 text-white rounded-lg p-2 text-xs"
-                  >
-                    {book.is_published ? 'Unpublish' : 'Publish'}
-                  </button>
-
-                  <button
-                    onClick={() => deleteBook(book)}
-                    className="bg-red-900 text-white rounded-lg p-2 text-xs"
-                  >
-                    Delete
-                  </button>
-                </div>
-              </div>
-            ))}
-
-            {!books.length && !loading && (
-              <p className="text-xs text-gray-500">
-                Abhi koi book nahi hai.
-              </p>
-            )}
-          </div>
+              ))}
+              {!books.length && !loading && <p className="text-xs text-gray-500">Abhi koi book nahi hai.</p>}
+              {bookId && (
+                <form onSubmit={saveBook} className="bg-[#0f0d13] p-3 rounded-xl border border-orange-500/40 space-y-3">
+                  <h4 className="text-sm text-orange-400 font-bold">✏️ Edit Book</h4>
+                  <input className={inputClass} value={bookTitle} onChange={e => setBookTitle(e.target.value)} placeholder="Book title" required />
+                  <select className={inputClass} value={genre} onChange={e => setGenre(e.target.value)}>{['Fantasy','Romance','Crime','Thriller','Horror','Mystery','Action','Drama','Sci-Fi','Comedy'].map(item => <option key={item}>{item}</option>)}</select>
+                  <textarea className={inputClass} value={description} onChange={e => setDescription(e.target.value)} placeholder="Book description" rows={4} />
+                  <input className={inputClass} value={coverUrl} onChange={e => setCoverUrl(e.target.value)} placeholder="Cover image URL (optional)" />
+                  <input ref={coverInputRef} type="file" accept="image/*" onChange={e => setCoverFile(e.target.files?.[0] || null)} className="w-full text-xs" />
+                  <button disabled={loading} className="w-full bg-orange-500 text-white rounded-xl p-3 text-xs font-bold">{loading ? 'Saving...' : 'Save Changes'}</button>
+                  <button type="button" onClick={resetBookForm} className="w-full bg-gray-700 text-white rounded-xl p-3 text-xs">Cancel</button>
+                </form>
+              )}
+            </div>
+          )}
         </>
       )}
-            {selectedBook && (
+            {selectedBook && (            {selectedBook && (
         <>
           <button
             onClick={() => {
