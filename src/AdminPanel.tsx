@@ -27,6 +27,34 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [activeSection, setActiveSection] =
     useState<AdminSection>('home');
 
+  const [inventoryCounts, setInventoryCounts] = useState({ videoSeries: 0, readBooks: 0 });
+  const [inventoryLoading, setInventoryLoading] = useState(true);
+
+  React.useEffect(() => {
+    let active = true;
+    const loadInventoryCounts = async () => {
+      try {
+        const [videosResult, readsResult] = await Promise.all([
+          supabase.from('video_series').select('id', { count: 'exact', head: true }),
+          supabase.from('books').select('id', { count: 'exact', head: true }),
+        ]);
+        if (!active) return;
+        if (videosResult.error) throw videosResult.error;
+        if (readsResult.error) throw readsResult.error;
+        setInventoryCounts({
+          videoSeries: videosResult.count ?? 0,
+          readBooks: readsResult.count ?? 0,
+        });
+      } catch (error) {
+        console.error('Failed to load admin inventory counts:', error);
+      } finally {
+        if (active) setInventoryLoading(false);
+      }
+    };
+    loadInventoryCounts();
+    return () => { active = false; };
+  }, []);
+
   const [adsTab, setAdsTab] = useState<AdsTab>('banner');
 
   const {
@@ -163,7 +191,20 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </div>
               <div className="hidden h-12 w-12 items-center justify-center rounded-xl border border-orange-400/20 bg-orange-400/10 text-xl text-orange-300 sm:flex">SV</div>
             </div>
-
+            <div className="mt-4 grid grid-cols-3 gap-2">
+              <div className="rounded-xl border border-white/[0.06] bg-black/20 px-3 py-3">
+                <p className="text-xl font-extrabold text-white tabular-nums">{uniqueSeriesNames.length}</p>
+                <p className="mt-1 text-[10px] leading-tight text-gray-400">Audio series</p>
+              </div>
+              <div className="rounded-xl border border-white/[0.06] bg-black/20 px-3 py-3">
+                <p className="text-xl font-extrabold text-white tabular-nums">{inventoryLoading ? '—' : inventoryCounts.videoSeries}</p>
+                <p className="mt-1 text-[10px] leading-tight text-gray-400">Video series</p>
+              </div>
+              <div className="rounded-xl border border-white/[0.06] bg-black/20 px-3 py-3">
+                <p className="text-xl font-extrabold text-white tabular-nums">{inventoryLoading ? '—' : inventoryCounts.readBooks}</p>
+                <p className="mt-1 text-[10px] leading-tight text-gray-400">Read books</p>
+              </div>
+            </div>
           </section>
           <section className="space-y-3">
             <div><h3 className="text-sm font-bold text-white">Content</h3><p className="mt-0.5 text-[10px] text-gray-500">Create and manage your library</p></div>
