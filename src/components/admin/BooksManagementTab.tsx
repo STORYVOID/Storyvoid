@@ -653,6 +653,7 @@ export const BooksManagementTab: React.FC = () => {
             <p className="text-xs text-gray-400 mt-1">Books, chapters aur pages</p>
           </div>
 
+          {workflowMode === 'manage' && (
           <div className="grid grid-cols-3 gap-2">
             {([
               { id: 'new', icon: '➕', label: 'New Book' },
@@ -666,6 +667,7 @@ export const BooksManagementTab: React.FC = () => {
               </button>
             ))}
           </div>
+          )}
 
           {workflowMode === 'new' && (
             <form onSubmit={saveBook} className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 space-y-3">
