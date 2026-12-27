@@ -624,7 +624,6 @@ export const VideoManagementTab: React.FC = () => {
           onSubmit={saveSeries}
           className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 space-y-3"
         >
-          {!editingSeriesId && <button type="button" onClick={() => setWorkflowMode('manage')} className="text-xs text-orange-400 font-bold">← Back</button>}
           <h3 className="text-xs font-bold text-orange-400">
             {editingSeriesId ? '✏️ EDIT VIDEO SERIES' : '➕ CREATE VIDEO SERIES'}
           </h3>
@@ -753,7 +752,6 @@ export const VideoManagementTab: React.FC = () => {
 
       {workflowMode === 'upload' && !selectedSeries && (
         <div className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 space-y-3">
-          <button type="button" onClick={() => setWorkflowMode('manage')} className="text-xs text-orange-400 font-bold">← Back</button>
           <h3 className="text-xs font-bold text-orange-400">🎬 SELECT VIDEO SERIES</h3>
           <p className="text-[10px] text-gray-400">Choose a series to upload its next episode.</p>
           {loading ? <p className="text-xs text-gray-400">Loading...</p> : seriesList.map(series => (
