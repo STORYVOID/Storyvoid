@@ -16,6 +16,7 @@ interface HomeTabProps {
   bannerDescription: string;
   onPlayFeatured: () => void;
   filteredStories: any[];
+  allStories?: any[];
   loadingStories: boolean;
   onRefresh: () => void;
   onSelectStory: (title: string) => void;
@@ -43,6 +44,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
   bannerDescription,
   onPlayFeatured,
   filteredStories,
+  allStories = filteredStories,
   loadingStories,
   onRefresh,
   onSelectStory,
@@ -90,7 +92,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
       console.error('Listening history load error:', err);
       setRecentEpisode(null);
     }
-  }, [userEmail]);
+  }, [userEmail, currentPlayingEpisode]);
 
   const isVideoFile = (url: string) => {
     if (!url) return false;
@@ -107,7 +109,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
   const dailyLimitReached = adsWatched >= 5;
 
   const featuredStory = sharedFeaturedTitle
-    ? filteredStories.find(
+    ? allStories.find(
         (story: any) => story.title === sharedFeaturedTitle
       )
     : null;
