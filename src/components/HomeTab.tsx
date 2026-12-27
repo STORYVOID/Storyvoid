@@ -1,5 +1,5 @@
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { EpisodeList } from './EpisodeList';
 import { useFeaturedBanner } from '../hooks/useFeaturedBanner';
 
@@ -94,6 +94,25 @@ export const HomeTab: React.FC<HomeTabProps> = ({
   };
 
   const dailyLimitReached = adsWatched >= 5;
+
+  const recentlyAdded = useMemo(() => {
+    return [...allStories]
+      .sort((a: any, b: any) =>
+        new Date(b.created_at || 0).getTime() -
+        new Date(a.created_at || 0).getTime()
+      )
+      .slice(0, 6);
+  }, [allStories]);
+
+  // Until real listening analytics are available, use episode depth as a
+  // transparent discovery proxy rather than inventing play-count data.
+  const popularStories = useMemo(() => {
+    return [...allStories]
+      .sort((a: any, b: any) =>
+        (Number(b.episodesCount) || 0) - (Number(a.episodesCount) || 0)
+      )
+      .slice(0, 6);
+  }, [allStories]);
 
   const featuredStory = sharedFeaturedTitle
     ? allStories.find(
@@ -206,8 +225,8 @@ export const HomeTab: React.FC<HomeTabProps> = ({
           {/* SHARED FEATURED BANNER */}
           {isFeaturedEnabled && (
             <div
-              className="relative w-full overflow-hidden rounded-2xl border border-[#69422e]"
-              style={{ aspectRatio: '2.05 / 1' }}
+              className="relative w-full overflow-hidden rounded-2xl border border-orange-400/50 shadow-[0_12px_35px_rgba(255,116,28,0.16)]"
+              style={{ aspectRatio: '1.9 / 1' }}
             >
               {displayedBannerImage && (
                 isVideoFile(displayedBannerImage) ? (
@@ -230,27 +249,95 @@ export const HomeTab: React.FC<HomeTabProps> = ({
 
               <div className="absolute inset-0 bg-gradient-to-t from-black via-black/55 to-transparent" />
 
-              <div className="absolute bottom-0 left-0 right-0 p-3">
+              <div className="absolute bottom-0 left-0 right-0 p-4">
                 <span className="inline-block rounded-md bg-[#ff741c] px-2 py-0.5 text-[9px] font-black tracking-wide">
                   🔥 TRENDING & FEATURED
                 </span>
 
-                <h2 className="text-sm font-black mt-1.5 text-white">
+                <h2 className="text-lg font-black mt-1.5 text-white leading-tight">
                   {displayedBannerTitle}
                 </h2>
 
-                <p className="text-[11px] text-gray-200 mt-1 line-clamp-1">
+                <p className="text-xs text-gray-200 mt-1.5 line-clamp-2 max-w-[92%]">
                   {displayedBannerDescription}
                 </p>
 
                 <button
                   onClick={handleFeaturedPlay}
-                  className="mt-2 rounded-xl bg-[#ff741c] px-3.5 py-1.5 text-xs font-bold cursor-pointer"
+                  className="mt-3 rounded-xl bg-[#ff741c] px-4 py-2 text-xs font-extrabold shadow-lg shadow-orange-950/30 cursor-pointer hover:bg-orange-500 transition-colors"
                 >
                   ✨ Play Now
                 </button>
               </div>
             </div>
+          )}
+
+          {/* RECENTLY ADDED */}
+          {!loadingStories && recentlyAdded.length > 0 && (
+            <section className="space-y-2 pt-1">
+              <div className="flex items-end justify-between">
+                <div>
+                  <p className="text-[9px] font-black tracking-[0.2em] text-[#ff984e] uppercase">Fresh arrivals</p>
+                  <h2 className="text-sm font-extrabold text-white">Recently Added</h2>
+                </div>
+                <span className="text-[10px] text-gray-500">NEW SERIES</span>
+              </div>
+              <div className="flex gap-3 overflow-x-auto pb-1 scrollbar-none">
+                {recentlyAdded.map((story: any) => (
+                  <button
+                    key={story.series_id || story.title}
+                    onClick={() => onSelectStory(story.title)}
+                    className="w-28 shrink-0 text-left group cursor-pointer"
+                  >
+                    <div className="relative overflow-hidden rounded-xl border border-white/10 bg-[#211c28]">
+                      {story.cover_url ? (
+                        <img src={story.cover_url} alt={story.title} className="h-36 w-28 object-cover transition-transform duration-300 group-hover:scale-105" />
+                      ) : (
+                        <div className="h-36 w-28 flex items-center justify-center text-2xl">🎧</div>
+                      )}
+                      <span className="absolute left-1.5 top-1.5 rounded-md bg-[#ff741c] px-1.5 py-0.5 text-[8px] font-black text-white">NEW</span>
+                    </div>
+                    <p className="mt-1.5 truncate text-[11px] font-bold text-white">{story.title}</p>
+                    <p className="text-[9px] text-gray-400">{story.episodesCount} episodes</p>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* POPULAR STORIES */}
+          {!loadingStories && popularStories.length > 0 && (
+            <section className="space-y-2 pt-1">
+              <div className="flex items-end justify-between">
+                <div>
+                  <p className="text-[9px] font-black tracking-[0.2em] text-[#ff984e] uppercase">Worth exploring</p>
+                  <h2 className="text-sm font-extrabold text-white">Popular Stories</h2>
+                </div>
+                <span className="text-[10px] text-gray-500">TOP SERIES</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                {popularStories.slice(0, 4).map((story: any, index: number) => (
+                  <button
+                    key={story.series_id || story.title}
+                    onClick={() => onSelectStory(story.title)}
+                    className="flex min-w-0 items-center gap-2 rounded-xl border border-[#302b39] bg-gradient-to-r from-[#211b27] to-[#17141d] p-2 text-left hover:border-orange-500/60 transition-colors"
+                  >
+                    <div className="relative h-14 w-12 shrink-0 overflow-hidden rounded-lg bg-[#302838]">
+                      {story.cover_url ? (
+                        <img src={story.cover_url} alt={story.title} className="h-full w-full object-cover" />
+                      ) : (
+                        <div className="flex h-full items-center justify-center">🎧</div>
+                      )}
+                      <span className="absolute bottom-0 left-0 rounded-tr-md bg-[#ff741c] px-1 text-[8px] font-black">{index + 1}</span>
+                    </div>
+                    <div className="min-w-0">
+                      <p className="line-clamp-2 text-[10px] font-bold text-white">{story.title}</p>
+                      <p className="mt-1 text-[9px] text-gray-400">{story.episodesCount} episodes</p>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </section>
           )}
 
           {/* EARN FREE COINS CARD */}
