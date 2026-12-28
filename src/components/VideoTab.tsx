@@ -123,7 +123,11 @@ export const VideoTab: React.FC<{ userEmail?: string }> = ({ userEmail = 'guest'
 
       if (saved) {
         const parsed = JSON.parse(saved);
-        setHistory(Array.isArray(parsed) ? parsed : []);
+        const limited = Array.isArray(parsed) ? parsed.slice(0, 10) : [];
+        if (Array.isArray(parsed) && parsed.length > 10) {
+          localStorage.setItem(historyKey, JSON.stringify(limited));
+        }
+        setHistory(limited);
       } else {
         setHistory([]);
       }
