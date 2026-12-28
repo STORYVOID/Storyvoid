@@ -95,15 +95,6 @@ export const HomeTab: React.FC<HomeTabProps> = ({
 
   const dailyLimitReached = adsWatched >= 5;
 
-  const recentlyAdded = useMemo(() => {
-    return [...allStories]
-      .sort((a: any, b: any) =>
-        new Date(b.created_at || 0).getTime() -
-        new Date(a.created_at || 0).getTime()
-      )
-      .slice(0, 6);
-  }, [allStories]);
-
   // Until real listening analytics are available, use episode depth as a
   // transparent discovery proxy rather than inventing play-count data.
   const popularStories = useMemo(() => {
@@ -270,39 +261,6 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                 </button>
               </div>
             </div>
-          )}
-
-          {/* RECENTLY ADDED */}
-          {!loadingStories && recentlyAdded.length > 0 && (
-            <section className="space-y-2 pt-1">
-              <div className="flex items-end justify-between">
-                <div>
-                  <p className="text-[9px] font-black tracking-[0.2em] text-[#ff984e] uppercase">Fresh arrivals</p>
-                  <h2 className="text-sm font-extrabold text-white">Recently Added</h2>
-                </div>
-                <span className="text-[10px] text-gray-500">NEW SERIES</span>
-              </div>
-              <div className="flex gap-3 overflow-x-auto pb-1 scrollbar-none">
-                {recentlyAdded.map((story: any) => (
-                  <button
-                    key={story.series_id || story.title}
-                    onClick={() => onSelectStory(story.title)}
-                    className="w-28 shrink-0 text-left group cursor-pointer"
-                  >
-                    <div className="relative overflow-hidden rounded-xl border border-white/10 bg-[#211c28]">
-                      {story.cover_url ? (
-                        <img src={story.cover_url} alt={story.title} className="h-36 w-28 object-cover transition-transform duration-300 group-hover:scale-105" />
-                      ) : (
-                        <div className="h-36 w-28 flex items-center justify-center text-2xl">🎧</div>
-                      )}
-                      <span className="absolute left-1.5 top-1.5 rounded-md bg-[#ff741c] px-1.5 py-0.5 text-[8px] font-black text-white">NEW</span>
-                    </div>
-                    <p className="mt-1.5 truncate text-[11px] font-bold text-white">{story.title}</p>
-                    <p className="text-[9px] text-gray-400">{story.episodesCount} episodes</p>
-                  </button>
-                ))}
-              </div>
-            </section>
           )}
 
           {/* POPULAR STORIES */}
