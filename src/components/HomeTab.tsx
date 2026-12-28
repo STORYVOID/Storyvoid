@@ -107,6 +107,30 @@ export const HomeTab: React.FC<HomeTabProps> = ({
       .slice(0, 15);
   }, [allStories, storyViewCounts]);
 
+  // In the All filter, alternate genres so the catalog feels mixed
+  // instead of showing long runs of the same genre together.
+  const displayedStories = useMemo(() => {
+    if (selectedGenreFilter !== 'All') return filteredStories;
+
+    const genreBuckets = new Map<string, any[]>();
+    filteredStories.forEach((story: any) => {
+      const genre = String(story.genre || 'Drama').trim().toLowerCase();
+      const bucket = genreBuckets.get(genre) || [];
+      bucket.push(story);
+      genreBuckets.set(genre, bucket);
+    });
+
+    const mixed: any[] = [];
+    while (genreBuckets.size > 0) {
+      for (const [genre, bucket] of genreBuckets) {
+        const next = bucket.shift();
+        if (next) mixed.push(next);
+        if (bucket.length === 0) genreBuckets.delete(genre);
+      }
+    }
+    return mixed;
+  }, [filteredStories, selectedGenreFilter]);
+
   const featuredStory = sharedFeaturedTitle
     ? allStories.find(
         (story: any) => story.title === sharedFeaturedTitle
@@ -360,39 +384,39 @@ export const HomeTab: React.FC<HomeTabProps> = ({
             <p className="text-gray-400 text-xs py-4 text-center">
               Loading stories...
             </p>
-          ) : filteredStories.length === 0 ? (
+          ) : displayedStories.length === 0 ? (
             <p className="text-gray-400 text-xs py-4 text-center">
               No stories available.
             </p>
           ) : (
-            <div className="grid grid-cols-2 gap-3">
-              {filteredStories.map((story: any) => (
+            <div className="grid grid-cols-5 gap-1.5">
+              {displayedStories.map((story: any) => (
                 <button
                   key={story.title}
                   onClick={() => onSelectStory(story.title)}
-                  className="min-w-0 rounded-xl border border-[#302b39] bg-[#17141d] p-2.5 text-left overflow-hidden cursor-pointer hover:border-orange-500 transition-all shadow-md"
+                  className="min-w-0 rounded-lg border border-[#302b39] bg-[#17141d] p-1 text-left overflow-hidden cursor-pointer hover:border-orange-500 transition-all shadow-md"
                 >
                   {story.cover_url ? (
                     <img
                       src={story.cover_url}
                       alt={story.title}
-                      className="w-full h-32 rounded-lg object-cover border border-[#393343]"
+                      className="w-full aspect-[3/4] rounded-md object-cover border border-[#393343]"
                     />
                   ) : (
-                    <div className="w-full h-32 rounded-lg bg-[#25202c] flex items-center justify-center">
+                    <div className="w-full aspect-[3/4] rounded-md bg-[#25202c] flex items-center justify-center">
                       <span className="text-2xl">🎧</span>
                     </div>
                   )}
 
-                  <span className="inline-block mt-2 rounded-md bg-[#542b20] text-[#ffbb83] px-2 py-0.5 text-[9px] font-bold">
+                  <span className="inline-block mt-1 rounded bg-[#542b20] text-[#ffbb83] px-1 py-0.5 text-[7px] font-bold truncate max-w-full">
                     {story.genre || 'Drama'}
                   </span>
 
-                  <h3 className="font-bold text-xs mt-1 truncate text-white">
+                  <h3 className="font-bold text-[9px] mt-1 leading-tight line-clamp-2 text-white">
                     {story.title}
                   </h3>
 
-                  <p className="text-[10px] text-gray-400 mt-0.5">
+                  <p className="text-[8px] text-gray-400 mt-0.5">
                     {story.episodesCount}{' '}
                     {story.episodesCount === 1 ? 'Episode' : 'Episodes'}
                   </p>
