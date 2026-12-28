@@ -7,6 +7,7 @@ interface VideoSeries {
   genre: string | null;
   description: string | null;
   poster_url: string | null;
+  created_at?: string;
 }
 
 interface VideoEpisode {
@@ -28,7 +29,7 @@ interface WatchHistory {
   updatedAt: number;
 }
 
-export const VideoTab: React.FC = () => {
+export const VideoTab: React.FC<{ userEmail?: string }> = ({ userEmail = 'guest' }) => {
   const [seriesList, setSeriesList] = useState<VideoSeries[]>([]);
   const [episodes, setEpisodes] = useState<VideoEpisode[]>([]);
   const [selectedSeries, setSelectedSeries] =
@@ -44,15 +45,17 @@ export const VideoTab: React.FC = () => {
 
   const [videoUrl, setVideoUrl] = useState('');
   const [savedTime, setSavedTime] = useState(0);
+  const [selectedGenre, setSelectedGenre] = useState('All');
+  const [episodeCounts, setEpisodeCounts] = useState<Record<string, number>>({});
 
   const lastSaveRef = useRef<Record<string, number>>({});
 
-  const historyKey = 'storyvoid_video_history';
+  const historyKey = `storyvoid_video_history_${userEmail.toLowerCase()}`;
 
   useEffect(() => {
     loadVideoSystem();
     loadHistory();
-  }, []);
+  }, [userEmail]);
 
   const loadVideoSystem = async () => {
     setLoading(true);
@@ -82,7 +85,19 @@ export const VideoTab: React.FC = () => {
 
       if (seriesError) throw seriesError;
 
-      setSeriesList(data || []);
+      const publishedSeries = data || [];
+      setSeriesList(publishedSeries);
+
+      // Episode-count ranking is a temporary catalog signal, not real view analytics.
+      const counts = await Promise.all(publishedSeries.map(async (series: VideoSeries) => {
+        const { count } = await supabase
+          .from('video_episodes')
+          .select('*', { count: 'exact', head: true })
+          .eq('series_id', series.id)
+          .eq('is_published', true);
+        return [series.id, count || 0] as const;
+      }));
+      setEpisodeCounts(Object.fromEntries(counts));
     } catch (err) {
       console.error('Video loading error:', err);
       setError('Videos load nahi ho paaye. Dobara try karein.');
@@ -121,6 +136,13 @@ export const VideoTab: React.FC = () => {
     force = false
   ) => {
     if (!Number.isFinite(currentTime) || currentTime <= 0) return;
+    if (episode.duration_seconds && currentTime >= episode.duration_seconds - 3) {
+      try {
+        localStorage.setItem(historyKey, JSON.stringify(history.filter(entry => entry.episode.id !== episode.id)));
+      } catch (err) { console.error('Could not update completed video history:', err); }
+      setHistory(previous => previous.filter(entry => entry.episode.id !== episode.id));
+      return;
+    }
 
     const now = Date.now();
     const lastSaved = lastSaveRef.current[episode.id] || 0;
@@ -287,6 +309,16 @@ export const VideoTab: React.FC = () => {
     return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   };
 
+  const genres = ['All', ...Array.from(new Set(seriesList.map(item => item.genre).filter(Boolean) as string[]))];
+  const filteredSeries = selectedGenre === 'All'
+    ? seriesList
+    : seriesList.filter(item => item.genre === selectedGenre);
+  const recentlyAdded = [...seriesList].sort((a, b) =>
+    new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime()
+  ).slice(0, 6);
+  const popularSeries = [...seriesList].sort((a, b) =>
+    (episodeCounts[b.id] || 0) - (episodeCounts[a.id] || 0)
+  ).slice(0, 4);
   const currentIndex = episodes.findIndex(
     item => item.id === currentEpisode?.id
   );
@@ -636,11 +668,85 @@ export const VideoTab: React.FC = () => {
                     <p className="text-[9px] text-gray-400 truncate">
                       Episode {item.episode.episode_number} · {formatTime(item.currentTime)}
                     </p>
+                    <div className="mt-1 h-1 overflow-hidden rounded-full bg-[#393341]">
+                      <div className="h-full rounded-full bg-[#ff741c]" style={{ width: `${Math.min(100, Math.max(0, item.episode.duration_seconds ? item.currentTime / item.episode.duration_seconds * 100 : 0))}%` }} />
+                    </div>
                   </button>
                 ))}
               </div>
             </div>
           )}
+
+          {/* FEATURED VIDEO */}
+          {seriesList.length > 0 && (
+            <button
+              onClick={() => openSeries(seriesList[0])}
+              className="relative w-full overflow-hidden rounded-2xl border border-[#302b39] bg-[#17141d] text-left"
+            >
+              {seriesList[0].poster_url ? (
+                <img src={seriesList[0].poster_url} alt={seriesList[0].title} className="h-52 w-full object-cover opacity-75" />
+              ) : (
+                <div className="h-52 w-full bg-gradient-to-br from-[#39251d] to-[#17141d]" />
+              )}
+              <div className="absolute inset-0 bg-gradient-to-t from-black via-black/45 to-transparent" />
+              <div className="absolute inset-x-0 bottom-0 p-4">
+                <span className="text-[9px] font-black tracking-widest text-orange-300">FEATURED VIDEO</span>
+                <h2 className="mt-1 text-lg font-black text-white">{seriesList[0].title}</h2>
+                <p className="mt-1 line-clamp-2 text-xs text-gray-300">{seriesList[0].description || 'Watch this video series on STORYVOID.'}</p>
+                <span className="mt-3 inline-flex rounded-lg bg-[#ff741c] px-4 py-2 text-xs font-bold text-white">▶ Watch Now</span>
+              </div>
+            </button>
+          )}
+
+          {/* RECENTLY ADDED */}
+          {recentlyAdded.length > 0 && (
+            <section className="space-y-2">
+              <h3 className="text-xs font-black tracking-wide text-gray-200">RECENTLY ADDED</h3>
+              <div className="flex gap-3 overflow-x-auto pb-2">
+                {recentlyAdded.map(series => (
+                  <button key={series.id} onClick={() => openSeries(series)} className="w-32 shrink-0 text-left">
+                    {series.poster_url ? <img src={series.poster_url} alt={series.title} className="h-44 w-32 rounded-xl object-cover" /> : <div className="flex h-44 w-32 items-center justify-center rounded-xl bg-[#25202c] text-3xl">🎬</div>}
+                    <span className="mt-1 inline-block rounded bg-[#542b20] px-1.5 py-0.5 text-[8px] font-black text-[#ffbb83]">NEW</span>
+                    <p className="mt-1 truncate text-[10px] font-bold text-white">{series.title}</p>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* POPULAR VIDEOS: ranked by published episode count until view analytics exist */}
+          {popularSeries.length > 0 && (
+            <section className="space-y-2">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-black tracking-wide text-gray-200">POPULAR VIDEOS</h3>
+                <span className="text-[9px] text-gray-500">Series with more episodes</span>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                {popularSeries.map((series, index) => (
+                  <button key={series.id} onClick={() => openSeries(series)} className="min-w-0 rounded-xl border border-[#302b39] bg-[#17141d] p-2 text-left">
+                    <div className="relative">
+                      {series.poster_url ? <img src={series.poster_url} alt={series.title} className="h-28 w-full rounded-lg object-cover" /> : <div className="flex h-28 items-center justify-center rounded-lg bg-[#25202c]">🎬</div>}
+                      <span className="absolute left-1 top-1 rounded bg-black/75 px-2 py-1 text-[9px] font-black text-orange-300">#{index + 1}</span>
+                    </div>
+                    <p className="mt-2 truncate text-xs font-bold text-white">{series.title}</p>
+                    <p className="mt-1 text-[9px] text-gray-400">{episodeCounts[series.id] || 0} episodes</p>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* GENRE FILTER */}
+          <section className="space-y-2">
+            <h3 className="text-xs font-black tracking-wide text-gray-200">EXPLORE BY GENRE</h3>
+            <div className="flex gap-2 overflow-x-auto pb-1">
+              {genres.map(genre => (
+                <button key={genre} onClick={() => setSelectedGenre(genre)} className={`shrink-0 rounded-full border px-3 py-1.5 text-[10px] font-bold ${selectedGenre === genre ? 'border-orange-500 bg-orange-500 text-white' : 'border-[#302b39] bg-[#17141d] text-gray-300'}`}>
+                  {genre}
+                </button>
+              ))}
+            </div>
+          </section>
 
           {/* SERIES LIST */}
           {seriesList.length === 0 ? (
@@ -655,7 +761,7 @@ export const VideoTab: React.FC = () => {
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-3">
-              {seriesList.map(series => (
+              {filteredSeries.map(series => (
                 <button
                   key={series.id}
                   onClick={() => openSeries(series)}
@@ -687,6 +793,9 @@ export const VideoTab: React.FC = () => {
                 </button>
               ))}
             </div>
+          )}
+          {seriesList.length > 0 && filteredSeries.length === 0 && (
+            <p className="py-8 text-center text-xs text-gray-400">Is genre mein abhi videos available nahi hain.</p>
           )}
         </>
       )}
