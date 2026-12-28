@@ -140,8 +140,10 @@ export const HomeTab: React.FC<HomeTabProps> = ({
   const displayedBannerTitle =
     sharedFeaturedTitle || bannerTitle;
 
+  // When the featured series changes, use that series' own cover automatically.
+  // Keep the manually configured banner image as a fallback for missing covers.
   const displayedBannerImage =
-    sharedFeaturedImage || bannerImage;
+    featuredStory?.cover_url || sharedFeaturedImage || bannerImage;
 
   const displayedBannerDescription =
     featuredStory?.description || bannerDescription;
@@ -321,7 +323,6 @@ export const HomeTab: React.FC<HomeTabProps> = ({
             <section className="space-y-2 pt-1">
               <div className="flex items-end justify-between">
                 <div>
-                  <p className="text-[9px] font-black tracking-[0.2em] text-[#ff984e] uppercase">Most listened</p>
                   <h2 className="text-sm font-extrabold text-white">Popular Stories</h2>
                 </div>
                 <span className="text-[10px] text-gray-500">TOP 15</span>
