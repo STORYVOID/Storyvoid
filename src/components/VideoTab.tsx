@@ -715,6 +715,7 @@ export const VideoTab: React.FC<{ userEmail?: string }> = ({ userEmail = 'guest'
                 <span className="text-[9px] font-black tracking-widest text-orange-300">FEATURED VIDEO</span>
                 <h2 className="mt-1 text-lg font-black text-white">{featuredVideo.title}</h2>
                 <p className="mt-1 line-clamp-2 text-xs text-gray-300">{featuredVideo.description || 'Watch this video series on STORYVOID.'}</p>
+                <p className="mt-1 flex items-center gap-1 text-[10px] text-gray-300"><span aria-hidden="true">◉</span>{(viewCounts[featuredVideo.id] || 0).toLocaleString()} views</p>
                 <span className="mt-3 inline-flex rounded-lg bg-[#ff741c] px-4 py-2 text-xs font-bold text-white">▶ Watch Now</span>
               </div>
             </button>
