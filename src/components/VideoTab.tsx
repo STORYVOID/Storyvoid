@@ -583,6 +583,7 @@ export const VideoTab: React.FC<{ userEmail?: string }> = ({ userEmail = 'guest'
             <h2 className="text-lg font-black text-white mt-2">
               {selectedSeries.title}
             </h2>
+            <p className="mt-1 flex items-center gap-1 text-[10px] text-gray-400"><span aria-hidden="true">◉</span>{(viewCounts[selectedSeries.id] || 0).toLocaleString()} views</p>
 
                 {selectedSeries.description && (
                   <p className="text-xs text-gray-400 mt-2">
@@ -734,7 +735,7 @@ export const VideoTab: React.FC<{ userEmail?: string }> = ({ userEmail = 'guest'
                       <span className="absolute left-1 top-1 rounded bg-black/75 px-1.5 py-1 text-[8px] font-black text-orange-300">#{index + 1}</span>
                     </div>
                     <p className="mt-1.5 truncate text-[11px] font-bold text-white">{series.title}</p>
-                    <p className="mt-0.5 text-[8px] text-gray-400">{viewCounts[series.id] || 0} views</p>
+                    <p className="mt-0.5 flex items-center gap-1 text-[8px] text-gray-400"><span aria-hidden="true">◉</span>{(viewCounts[series.id] || 0).toLocaleString()} views</p>
                   </button>
                 ))}
               </div>
@@ -783,6 +784,7 @@ export const VideoTab: React.FC<{ userEmail?: string }> = ({ userEmail = 'guest'
                         {series.genre || 'Video'}
                       </span>
                       <h3 className="text-[11px] font-bold text-white mt-1 truncate">{series.title}</h3>
+                      <p className="mt-0.5 flex items-center gap-1 text-[9px] text-gray-400"><span aria-hidden="true">◉</span>{(viewCounts[series.id] || 0).toLocaleString()} views</p>
                       <p className="text-[9px] text-gray-400 mt-0.5 line-clamp-2">
                         {series.description || 'Watch this video series.'}
                       </p>
