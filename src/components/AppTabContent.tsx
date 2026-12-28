@@ -1,4 +1,3 @@
-
 import React from 'react';
 import { HomeTab } from './HomeTab';
 import { SearchView } from './SearchView';
@@ -15,6 +14,7 @@ interface AppTabContentProps {
   stories: any[];
   series?: any[];
   onEpisodeClick: (ep: any, playlist: any[]) => void;
+  onTabChange: (tab: 'home' | 'search' | 'video' | 'reads' | 'library' | 'profile' | 'admin') => void;
   userEmail: string;
   userId: string;
   coins: number;
@@ -36,6 +36,7 @@ export const AppTabContent: React.FC<AppTabContentProps> = ({
   stories,
   series,
   onEpisodeClick,
+  onTabChange,
   userEmail,
   userId,
   coins,
@@ -71,7 +72,13 @@ export const AppTabContent: React.FC<AppTabContentProps> = ({
       return (
         <SearchView
           stories={stories}
+          series={series}
           onEpisodeClick={onEpisodeClick}
+          onSelectStory={(title) => {
+            onTabChange('home');
+            homeProps.onSelectStory(title);
+          }}
+          onOpenTab={onTabChange}
         />
       );
 
@@ -117,4 +124,3 @@ export const AppTabContent: React.FC<AppTabContentProps> = ({
       return <HomeTab {...homeProps} />;
   }
 };
-        
