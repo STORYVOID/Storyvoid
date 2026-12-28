@@ -49,6 +49,7 @@ export const ReadsView: React.FC<Props> = ({
   isAdmin
 }) => {
   const [books, setBooks] = useState<Book[]>([]);
+  const [bookViewCounts, setBookViewCounts] = useState<Record<string, number>>({});
   const [chapters, setChapters] = useState<Chapter[]>([]);
   const [pages, setPages] = useState<Page[]>([]);
   const [music, setMusic] = useState<Music[]>([]);
@@ -119,6 +120,13 @@ export const ReadsView: React.FC<Props> = ({
       setMessage(error.message);
     } else {
       setBooks((data || []) as Book[]);
+      const { data: viewRows, error: viewsError } = await supabase.rpc('get_book_view_counts');
+      if (viewsError) {
+        console.error('Book view counts loading error:', viewsError);
+      } else {
+        const counts = Object.fromEntries((viewRows || []).map((row: { book_id: string; view_count: number | string }) => [row.book_id, Number(row.view_count) || 0]));
+        setBookViewCounts(counts);
+      }
     }
 
     setLoading(false);
@@ -220,6 +228,15 @@ export const ReadsView: React.FC<Props> = ({
     setSelectedBook(book);
     setSelectedChapter(null);
     setMessage('');
+
+    const { data: updatedViewCount, error: viewError } = await supabase.rpc('record_book_view', {
+      p_book_id: book.id
+    });
+    if (viewError) {
+      console.error('Book view tracking error:', viewError);
+    } else if (typeof updatedViewCount === 'number') {
+      setBookViewCounts(previous => ({ ...previous, [book.id]: updatedViewCount }));
+    }
 
     let chapterResult = await supabase
       .from('book_chapters')
@@ -1259,6 +1276,7 @@ export const ReadsView: React.FC<Props> = ({
               {selectedBook.title}
             </h2>
 
+            <p className="mt-1 flex items-center gap-1 text-[10px] text-gray-400"><span aria-hidden="true">◉</span>{(bookViewCounts[selectedBook.id] || 0).toLocaleString()} views</p>
             <p className="text-xs text-orange-400 mt-1">
               {selectedBook.genre}
             </p>
@@ -1382,6 +1400,7 @@ export const ReadsView: React.FC<Props> = ({
                 <p className="text-[10px] text-orange-400 mt-1">
                   {book.genre}
                 </p>
+                <p className="mt-1 flex items-center gap-1 text-[9px] text-gray-400"><span aria-hidden="true">◉</span>{(bookViewCounts[book.id] || 0).toLocaleString()} views</p>
               </div>
             </button>
           ))}
