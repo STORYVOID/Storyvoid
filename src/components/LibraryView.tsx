@@ -201,8 +201,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         const audioItems = audioSaved ? JSON.parse(audioSaved) : [];
         const videoItems = videoSaved ? JSON.parse(videoSaved) : [];
         if (active) {
-          setHistoryEpisodes(Array.isArray(audioItems) ? audioItems : []);
-          setVideoHistory(Array.isArray(videoItems) ? videoItems : []);
+          setHistoryEpisodes(Array.isArray(audioItems) ? audioItems.slice(0, 10) : []);
+          setVideoHistory(Array.isArray(videoItems) ? videoItems.slice(0, 10) : []);
         }
 
         const { data: authData } = await supabase.auth.getUser();
@@ -212,7 +212,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             .from('book_reading_progress')
             .select('book_id,chapter_id,page_number,updated_at')
             .eq('user_id', userId)
-            .order('updated_at', { ascending: false });
+            .order('updated_at', { ascending: false })
+            .limit(10);
           if (error) throw error;
           const rows = progress || [];
           if (rows.length) {
@@ -338,7 +339,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               : 'bg-[#16131c] text-gray-400 hover:text-white'
           }`}
         >
-          🕒 History ({historyEpisodes.length})
+          🕒 History ({historyEpisodes.length + videoHistory.length + readHistory.length})
         </button>
       </div>
 
@@ -448,30 +449,35 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             {videoHistory.length > 0 && (
               <section className="space-y-2">
                 <h3 className="text-xs font-extrabold text-white">🎬 Video History ({videoHistory.length})</h3>
-                {videoHistory.map((item: any, idx: number) => (
-                  <button key={item.episode?.id || idx} onClick={() => onOpenTab('video')}
-                    className="flex w-full items-center gap-3 rounded-xl border border-gray-800 bg-[#16131c] p-2.5 text-left">
-                    {item.episode?.thumbnail_url || item.series?.poster_url ? <img src={item.episode?.thumbnail_url || item.series?.poster_url} alt="" className="h-12 w-16 rounded-lg object-cover"/> : <div className="flex h-12 w-16 items-center justify-center rounded-lg bg-[#211c27]">▶</div>}
-                    <span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold text-white">{item.episode?.title || 'Video episode'}</span><span className="block truncate text-[10px] text-gray-400">{item.series?.title || 'Video series'} · Resume at {Math.floor((item.currentTime || 0) / 60)}:{String(Math.floor((item.currentTime || 0) % 60)).padStart(2, '0')}</span></span>
-                    <span className="text-[10px] font-bold text-orange-400">Open →</span>
-                  </button>
-                ))}
+                <div className="flex gap-3 overflow-x-auto pb-2">
+                  {videoHistory.slice(0, 10).map((item: any, idx: number) => (
+                    <button key={item.episode?.id || idx} onClick={() => onOpenTab('video')}
+                      className="w-36 shrink-0 rounded-xl border border-gray-800 bg-[#16131c] p-2 text-left">
+                      {item.episode?.thumbnail_url || item.series?.poster_url ? <img src={item.episode?.thumbnail_url || item.series?.poster_url} alt="" className="h-20 w-full rounded-lg object-cover"/> : <div className="flex h-20 w-full items-center justify-center rounded-lg bg-[#211c27]">▶</div>}
+                      <span className="mt-2 block truncate text-[10px] font-bold text-white">{item.series?.title || 'Video series'}</span>
+                      <span className="block truncate text-[10px] text-gray-400">Episode {item.episode?.episode_number || ''}: {item.episode?.title || 'Video episode'}</span>
+                      <span className="mt-1 block text-[9px] text-orange-400">Resume · {Math.floor((item.currentTime || 0) / 60)}:{String(Math.floor((item.currentTime || 0) % 60)).padStart(2, '0')}</span>
+                    </button>
+                  ))}
+                </div>
               </section>
             )}
             {readHistory.length > 0 && (
               <section className="space-y-2">
-                <h3 className="text-xs font-extrabold text-white">📖 Reading History ({readHistory.length})</h3>
-                {readHistory.map((item: any) => (
-                  <button key={item.book_id} onClick={() => onOpenTab('reads')}
-                    className="flex w-full items-center gap-3 rounded-xl border border-gray-800 bg-[#16131c] p-2.5 text-left">
-                    {item.book.cover_url ? <img src={item.book.cover_url} alt="" className="h-14 w-11 rounded-lg object-cover"/> : <div className="flex h-14 w-11 items-center justify-center rounded-lg bg-[#211c27]">📖</div>}
-                    <span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold text-white">{item.book.title}</span><span className="block truncate text-[10px] text-gray-400">Chapter {item.chapter.chapter_number}: {item.chapter.title}</span><span className="block text-[10px] text-orange-400">Page {item.page_number}</span></span>
-                    <span className="text-[10px] font-bold text-orange-400">Open →</span>
-                  </button>
-                ))}
+                <h3 className="text-xs font-extrabold text-white">📖 Reads History ({readHistory.length})</h3>
+                <div className="flex gap-3 overflow-x-auto pb-2">
+                  {readHistory.slice(0, 10).map((item: any) => (
+                    <button key={item.book_id} onClick={() => onOpenTab('reads')}
+                      className="w-36 shrink-0 rounded-xl border border-gray-800 bg-[#16131c] p-2 text-left">
+                      {item.book.cover_url ? <img src={item.book.cover_url} alt="" className="h-28 w-full rounded-lg object-cover"/> : <div className="flex h-28 w-full items-center justify-center rounded-lg bg-[#211c27]">📖</div>}
+                      <span className="mt-2 block line-clamp-2 text-[10px] font-bold text-white">{item.book.title}</span>
+                      <span className="mt-1 block text-[9px] text-orange-400">Continue reading →</span>
+                    </button>
+                  ))}
+                </div>
               </section>
             )}
-          </div>
+
         )
       )}
       </>
