@@ -16,6 +16,7 @@ type Chapter = {
   chapter_number: number;
   title: string;
   coin_price: number;
+  reading_mode: 'comic' | 'scroll';
 };
 
 type Page = {
@@ -74,6 +75,8 @@ export const ReadsView: React.FC<Props> = ({
   const [booksEnabled, setBooksEnabled] = useState(true);
 
   const readerRef = useRef<HTMLElement | null>(null);
+  const scrollStoryRef = useRef<HTMLDivElement | null>(null);
+  const scrollSaveTimerRef = useRef<number | null>(null);
 
   const loadBooks = async () => {
     setLoading(true);
@@ -190,14 +193,25 @@ export const ReadsView: React.FC<Props> = ({
     setSelectedChapter(null);
     setMessage('');
 
-    const [chapterResult, unlockResult, musicResult] = await Promise.all([
-      supabase
+    let chapterResult = await supabase
+      .from('book_chapters')
+      .select('id,book_id,chapter_number,title,coin_price,reading_mode')
+      .eq('book_id', book.id)
+      .eq('is_published', true)
+      .order('chapter_number');
+
+    // Keep legacy Comic Pages readable if the new migration has not been applied yet.
+    if (chapterResult.error && /reading_mode|column.*does not exist|schema cache/i.test(chapterResult.error.message)) {
+      const legacyResult = await supabase
         .from('book_chapters')
         .select('id,book_id,chapter_number,title,coin_price')
         .eq('book_id', book.id)
         .eq('is_published', true)
-        .order('chapter_number'),
+        .order('chapter_number');
+      chapterResult = { ...legacyResult, data: (legacyResult.data || []).map(chapter => ({ ...chapter, reading_mode: 'comic' as const })) };
+    }
 
+    const [unlockResult, musicResult] = await Promise.all([
       supabase
         .from('book_unlocks')
         .select('chapter_id')
@@ -304,7 +318,14 @@ export const ReadsView: React.FC<Props> = ({
       (item: any) => item.page_number === savedPage
     );
 
-    setPageIndex(savedIndex >= 0 ? savedIndex : 0);
+    const restoredIndex = savedIndex >= 0 ? savedIndex : 0;
+    setPageIndex(restoredIndex);
+    if (chapter.reading_mode === 'scroll') {
+      window.setTimeout(() => {
+        const savedScene = scrollStoryRef.current?.children[restoredIndex] as HTMLElement | undefined;
+        savedScene?.scrollIntoView({ block: 'start' });
+      }, 80);
+    }
   };
 
   const saveProgress = async (index: number) => {
@@ -325,6 +346,20 @@ export const ReadsView: React.FC<Props> = ({
     if (error) {
       console.error('Reading progress error:', error);
     }
+  };
+
+  const handleScrollStory = (event: React.UIEvent<HTMLDivElement>) => {
+    const container = event.currentTarget;
+    const containerTop = container.getBoundingClientRect().top;
+    const marker = container.clientHeight * 0.35;
+    let activeIndex = 0;
+    Array.from(container.children).forEach((child, index) => {
+      if ((child as HTMLElement).getBoundingClientRect().top - containerTop <= marker) activeIndex = index;
+    });
+    if (scrollSaveTimerRef.current !== null) window.clearTimeout(scrollSaveTimerRef.current);
+    if (activeIndex === pageIndex) return;
+    setPageIndex(activeIndex);
+    scrollSaveTimerRef.current = window.setTimeout(() => { void saveProgress(activeIndex); }, 650);
   };
 
   const flipPage = (direction: 'next' | 'prev') => {
@@ -373,26 +408,29 @@ export const ReadsView: React.FC<Props> = ({
   const renderPageContent = (page?: Page) => (
     <div className="sv-book-page-content">
       {page?.image_url ? (
-        <img
-          src={page.image_url}
-          alt={`Page ${page.page_number}`}
-          className="sv-book-page-image"
-          draggable={false}
-        />
+        <div className="sv-book-page-image-wrap">
+          <img
+            src={page.image_url}
+            alt={`Page ${page.page_number}`}
+            className="sv-book-page-image"
+            draggable={false}
+          />
+        </div>
       ) : (
-        <div className="sv-book-no-image">
-          <span>STORYVOID READS</span>
-        </div>
-      )}
-
-      {page?.content?.trim() && (
-        <div className="sv-book-page-text">
-          {page.content}
-        </div>
+        <>
+          <div className="sv-book-no-image">
+            <span>STORYVOID READS</span>
+          </div>
+          {page?.content?.trim() && (
+            <div className="sv-book-page-text">
+              {page.content}
+            </div>
+          )}
+        </>
       )}
 
       <div className="sv-book-page-number">
-        PAGE {page?.page_number}
+        {page?.page_number}
       </div>
     </div>
   );
@@ -412,6 +450,77 @@ export const ReadsView: React.FC<Props> = ({
   }
 
   // READER
+  if (selectedChapter?.reading_mode === 'scroll') {
+    return (
+      <section ref={readerRef} className={`sv-scroll-reader ${isFullscreen ? 'sv-scroll-reader-fullscreen' : ''}`}>
+        <style>{`
+          .sv-scroll-reader { width:100%; max-width:850px; margin:0 auto; color:#fff; }
+          .sv-scroll-reader-fullscreen { position:fixed!important; inset:0; z-index:99999; width:100%; max-width:none; height:100dvh; background:#100e13; padding:10px 12px; box-sizing:border-box; display:flex; flex-direction:column; }
+          .sv-scroll-toolbar { position:sticky; top:0; z-index:10; display:flex; align-items:center; gap:10px; padding:11px 12px; border:1px solid rgba(255,255,255,.1); border-radius:14px; background:#1b1820; }
+          .sv-scroll-toolbar select { min-width:0; max-width:48%; padding:8px; border-radius:9px; color:#eee; background:#292332; font-size:11px; }
+          .sv-scroll-toolbar button { flex-shrink:0; padding:8px 10px; border-radius:9px; color:#eee; background:rgba(255,255,255,.08); font-size:11px; }
+          .sv-scroll-content { max-height:calc(100dvh - 120px); overflow-y:auto; overscroll-behavior:contain; padding:14px 2px 34px; scrollbar-width:thin; scrollbar-color:#514657 transparent; }
+          .sv-scroll-reader-fullscreen .sv-scroll-content { flex:1; min-height:0; max-height:none; padding-top:10px; }
+          .sv-scroll-scene { overflow:hidden; margin:0 auto 24px; max-width:760px; border:1px solid rgba(255,255,255,.08); border-radius:16px; background:#1b1820; scroll-margin-top:12px; }
+          .sv-scroll-scene img { display:block; width:100%; max-height:460px; aspect-ratio:16/9; object-fit:contain; background:#121015; }
+          .sv-scroll-scene-copy { padding:18px 18px 22px; color:#eee6dc; font-family:Georgia,'Times New Roman',serif; font-size:16px; line-height:1.8; white-space:pre-wrap; }
+          .sv-scroll-scene-number { margin-bottom:9px; color:#ff9a58; font-family:Arial,sans-serif; font-size:10px; font-weight:800; letter-spacing:1.5px; text-transform:uppercase; }
+          .sv-scroll-footer { position:sticky; bottom:0; display:flex; justify-content:center; padding:9px; color:#c9bfce; background:linear-gradient(transparent,#100e13 35%); font-size:10px; }
+          @media(max-width:600px) { .sv-scroll-content { max-height:calc(100dvh - 112px); padding:10px 0 26px; } .sv-scroll-scene { margin-bottom:18px; border-radius:13px; } .sv-scroll-scene-copy { padding:15px 15px 19px; font-size:15px; line-height:1.75; } }
+        `}</style>
+        <div className="sv-scroll-toolbar">
+          {isFullscreen ? (
+            <>
+              <select value={selectedMusicId} onChange={e => { const item = music.find(m => m.id === e.target.value); if (item) selectMusic(item); }} aria-label="Choose reading music">
+                <option value="">Choose music</option>
+                {music.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
+              </select>
+              <button onClick={() => changeMusic(-1)} disabled={music.length < 2}>‹</button>
+              <button onClick={() => changeMusic(1)} disabled={music.length < 2}>›</button>
+              <button onClick={() => setRepeatMusic(v => !v)}>{repeatMusic ? '↻' : 'Repeat'}</button>
+              <button onClick={stopMusic}>Stop</button>
+            </>
+          ) : (
+            <>
+              <button onClick={() => { setSelectedChapter(null); setMusicUrl(''); setSelectedMusicId(''); }}>← Chapters</button>
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-xs font-bold text-white">{selectedBook?.title}</div>
+                <div className="mt-1 text-[9px] font-bold tracking-wider text-gray-400">CHAPTER {selectedChapter.chapter_number} · SCROLL STORY</div>
+              </div>
+              {music.length > 0 && <button onClick={() => setShowMusic(v => !v)} aria-label="Reading music">♫</button>}
+              <button onClick={toggleFullscreen} aria-label="Fullscreen">⛶</button>
+            </>
+          )}
+        </div>
+        {!isFullscreen && showMusic && music.length > 0 && (
+          <div className="mt-2 flex items-center gap-2 rounded-xl border border-white/10 bg-[#1b1820] p-3">
+            <select className="min-w-0 flex-1 rounded-lg bg-[#292332] p-2 text-xs text-white" value={selectedMusicId} onChange={e => { const item = music.find(m => m.id === e.target.value); if (item) selectMusic(item); }}>
+              <option value="">Choose music</option>
+              {music.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
+            </select>
+            <button onClick={() => changeMusic(-1)} className="rounded-lg bg-white/10 px-3 py-2">‹</button>
+            <button onClick={() => changeMusic(1)} className="rounded-lg bg-white/10 px-3 py-2">›</button>
+            <button onClick={stopMusic} className="rounded-lg bg-white/10 px-3 py-2">×</button>
+          </div>
+        )}
+        {musicUrl && <audio key={musicUrl} src={musicUrl} autoPlay loop={repeatMusic} className="hidden" />}
+        <div ref={scrollStoryRef} className="sv-scroll-content" onScroll={handleScrollStory}>
+          {pages.map((scene, index) => (
+            <article key={scene.id} className="sv-scroll-scene">
+              {scene.image_url && <img src={scene.image_url} alt={`Scene ${index + 1}`} loading={index > 1 ? 'lazy' : 'eager'} />}
+              <div className="sv-scroll-scene-copy">
+                <div className="sv-scroll-scene-number">Scene {index + 1}</div>
+                {scene.content}
+              </div>
+            </article>
+          ))}
+        </div>
+        <div className="sv-scroll-footer">SCENE {Math.min(pageIndex + 1, pages.length)} OF {pages.length} · KEEP SCROLLING</div>
+        {message && <p className="mt-2 text-center text-xs text-orange-300">{message}</p>}
+      </section>
+    );
+  }
+
   if (selectedChapter) {
     const page = pages[pageIndex];
 
@@ -431,6 +540,9 @@ export const ReadsView: React.FC<Props> = ({
         <style>{`
           .sv-reader-shell {
             position: relative;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
             width: 100%;
             max-width: 850px;
             margin: 0 auto;
@@ -447,39 +559,108 @@ export const ReadsView: React.FC<Props> = ({
             min-height: 100dvh;
             overflow: hidden;
             box-sizing: border-box;
-            padding: 8px 10px;
+            padding: 10px 12px;
             margin: 0 !important;
-            background: #0e0c12;
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
+            background: #100e13;
+            gap: 9px;
           }
 
           .sv-reader-topbar {
             position: relative;
             z-index: 5;
-            min-height: 66px;
-            padding: 10px 12px;
-            border: 1px solid rgba(255,255,255,.12);
-            border-radius: 18px;
-            background: linear-gradient(135deg,#201c25,#151319);
-            box-shadow: 0 8px 24px rgba(0,0,0,.22);
+            padding: 12px 14px;
+            border: 1px solid rgba(255,255,255,.09);
+            border-radius: 16px;
+            background: #1b1820;
           }
 
           .sv-reader-fullscreen .sv-reader-topbar {
             flex-shrink: 0;
-            min-height: 36px;
-            padding: 3px 7px;
-            border-radius: 10px;
+            padding: 7px 10px;
+            border-radius: 12px;
           }
+
+          .sv-reader-back {
+            flex-shrink: 0;
+            color: #ff8a3d;
+            font-size: 12px;
+            font-weight: 800;
+            white-space: nowrap;
+          }
+
+          .sv-reader-heading {
+            padding-left: 10px;
+            border-left: 1px solid rgba(255,255,255,.12);
+          }
+
+          .sv-reader-book-title {
+            overflow: hidden;
+            color: #fff;
+            font-size: 13px;
+            font-weight: 900;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+          }
+
+          .sv-reader-chapter-title {
+            margin-top: 3px;
+            color: #9d96a5;
+            font-size: 9px;
+            font-weight: 800;
+            letter-spacing: 1px;
+          }
+
+          .sv-reader-music-toggle,
+          .sv-reader-exit {
+            display: flex;
+            width: 36px;
+            height: 36px;
+            flex-shrink: 0;
+            align-items: center;
+            justify-content: center;
+            border-radius: 11px;
+            color: #ded6e8;
+            background: rgba(255,255,255,.07);
+            font-size: 19px;
+          }
+
+          .sv-reader-music-toggle.is-active {
+            color: #e4c7ff;
+            background: rgba(157,91,220,.22);
+          }
+
+          .sv-fullscreen-music select {
+            min-width: 0;
+            flex: 1;
+            padding: 8px 9px;
+            border-radius: 9px;
+            color: #eee;
+            background: #292332;
+            border: 1px solid rgba(255,255,255,.1);
+            font-size: 11px;
+            outline: none;
+          }
+
+          .sv-fullscreen-music button {
+            width: 32px;
+            height: 32px;
+            flex-shrink: 0;
+            border-radius: 9px;
+            color: #ddd;
+            background: rgba(255,255,255,.07);
+            font-size: 17px;
+          }
+
+          .sv-fullscreen-music button:disabled { opacity: .3; }
+          .sv-fullscreen-music button.is-active { color: #ff8a3d; }
 
           .sv-reader-stage-wrap {
             position: relative;
             width: 100%;
-            flex: 1;
-            min-height: 0;
+            height: min(68vh, 760px);
+            min-height: 420px;
             display: flex;
-            align-items: center;
+            align-items: stretch;
             justify-content: center;
           }
 
@@ -499,10 +680,10 @@ export const ReadsView: React.FC<Props> = ({
             height: 100%;
             min-height: 0;
             overflow: hidden;
-            border-radius: 15px;
-            background: #17131d;
-            border: 1px solid rgba(255,255,255,.10);
-            box-shadow: 0 12px 35px rgba(0,0,0,.35);
+            border-radius: 18px;
+            background: #f5efe4;
+            border: 1px solid rgba(255,255,255,.14);
+            box-shadow: 0 18px 48px rgba(0,0,0,.34);
           }
 
           .sv-book-under {
@@ -515,7 +696,7 @@ export const ReadsView: React.FC<Props> = ({
             position: absolute;
             inset: 0;
             z-index: 2;
-            background: #17131d;
+            background: #f5efe4;
             transform-style: preserve-3d;
             backface-visibility: hidden;
             -webkit-backface-visibility: hidden;
@@ -543,129 +724,144 @@ export const ReadsView: React.FC<Props> = ({
 
           .sv-book-page-content {
             position: relative;
+            display: flex;
+            flex-direction: column;
             width: 100%;
             height: 100%;
             overflow: hidden;
-            background: #17131d;
+            color: #30271f;
+            background:
+              radial-gradient(ellipse at 50% 0%, rgba(255,255,255,.9), transparent 58%),
+              #f5efe4;
+          }
+
+          .sv-book-page-image-wrap {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            padding: 0;
+            box-sizing: border-box;
+            background: #f5efe4;
           }
 
           .sv-book-page-image {
-            position: absolute;
-            inset: 0;
             display: block;
             width: 100%;
             height: 100%;
             object-fit: contain;
             object-position: center;
             user-select: none;
-            background: #17131d;
-          }
-
-          .sv-book-page-content::after {
-            content: "";
-            position: absolute;
-            inset: 45% 0 0;
-            z-index: 1;
-            pointer-events: none;
-            background: linear-gradient(
-              to bottom,
-              transparent 0%,
-              rgba(0,0,0,.18) 20%,
-              rgba(0,0,0,.78) 70%,
-              rgba(0,0,0,.94) 100%
-            );
+            border-radius: 0;
           }
 
           .sv-book-page-text {
-            position: absolute;
+            position: relative;
             z-index: 2;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            max-height: 46%;
+            flex: 1;
+            min-height: 0;
             overflow-y: auto;
-            color: #fff;
-            font-size: clamp(14px, 2.2vw, 19px);
-            line-height: 1.55;
-            font-weight: 500;
+            color: #342a23;
+            font-family: Georgia, 'Times New Roman', serif;
+            font-size: clamp(16px, 2.1vw, 20px);
+            line-height: 1.8;
+            font-weight: 400;
             white-space: pre-wrap;
-            padding: 38px 20px 34px;
+            padding: 20px clamp(20px, 5vw, 54px) 48px;
             box-sizing: border-box;
-            text-shadow: 0 2px 5px rgba(0,0,0,.8);
-            scrollbar-width: none;
+            scrollbar-width: thin;
+            scrollbar-color: #c9b9a4 transparent;
           }
 
-          .sv-book-page-text::-webkit-scrollbar {
-            display: none;
+          .sv-book-page-text:only-child {
+            padding-top: 34px;
+          }
+
+          .sv-book-page-text::-webkit-scrollbar { width: 4px; }
+          .sv-book-page-text::-webkit-scrollbar-thumb {
+            background: #c9b9a4;
+            border-radius: 10px;
           }
 
           .sv-book-page-number {
             position: absolute;
             z-index: 3;
-            top: 14px;
-            left: 14px;
-            color: #fff;
+            right: 20px;
+            bottom: 12px;
+            color: #9a8874;
+            font-family: Georgia, serif;
             font-size: 11px;
-            font-weight: 800;
-            letter-spacing: .7px;
-            background: rgba(20,18,24,.72);
-            border: 1px solid rgba(255,255,255,.22);
-            border-radius: 9px;
-            padding: 7px 11px;
-            backdrop-filter: blur(8px);
+            letter-spacing: 1px;
           }
 
           .sv-book-no-image {
-            position: absolute;
-            inset: 0;
+            flex: 0 0 20%;
             display: flex;
             align-items: center;
             justify-content: center;
-            color: rgba(255,255,255,.18);
-            font-size: 20px;
+            color: rgba(92,69,48,.25);
+            font-size: 12px;
             font-weight: 900;
             letter-spacing: 3px;
-            background: radial-gradient(circle at center,#302638,#111015);
+            background: linear-gradient(180deg,#eee4d5,#f5efe4);
           }
 
           .sv-reader-controls {
             position: relative;
             z-index: 5;
-            width: min(100%, 450px);
-            min-height: 52px;
+            width: min(100%, 480px);
+            min-height: 58px;
             margin: 0 auto;
-            padding: 5px 14px;
+            padding: 7px 14px;
             display: flex;
             align-items: center;
             justify-content: space-between;
-            border: 1px solid rgba(255,255,255,.13);
-            border-radius: 30px;
-            background: rgba(30,27,32,.94);
-            box-shadow: 0 8px 22px rgba(0,0,0,.28);
+            gap: 14px;
+            border: 1px solid rgba(255,255,255,.1);
+            border-radius: 16px;
+            background: #1b1820;
           }
 
           .sv-reader-controls button {
             width: 42px;
-            height: 38px;
+            height: 40px;
             display: flex;
             align-items: center;
             justify-content: center;
-            border-radius: 50%;
-            color: #ddd;
-            font-size: 28px;
+            border-radius: 12px;
+            color: #fff;
+            background: rgba(255,255,255,.07);
+            font-size: 25px;
             line-height: 1;
           }
 
           .sv-reader-controls button:disabled {
-            opacity: .2;
+            opacity: .25;
+          }
+
+          .sv-reader-page-meta {
+            flex: 1;
+            min-width: 0;
+            text-align: center;
+            color: #d7d0dc;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: .4px;
+          }
+
+          .sv-reader-progress-track {
+            height: 3px;
+            margin-top: 7px;
+            overflow: hidden;
+            border-radius: 10px;
+            background: rgba(255,255,255,.12);
           }
 
           .sv-reader-progress {
-            position: absolute;
-            left: 0;
-            bottom: 0;
-            height: 3px;
-            border-radius: 0 3px 3px 20px;
+            height: 100%;
+            border-radius: inherit;
             background: #ff741c;
             transition: width .25s ease;
           }
@@ -682,9 +878,7 @@ export const ReadsView: React.FC<Props> = ({
             border: 1px solid rgba(255,255,255,.10);
           }
 
-          .sv-reader-fullscreen .sv-music-panel {
-            flex-shrink: 0;
-          }
+          .sv-reader-fullscreen .sv-music-panel { flex-shrink: 0; }
 
           .sv-music-panel select {
             min-width: 0;
@@ -709,180 +903,160 @@ export const ReadsView: React.FC<Props> = ({
 
           .sv-reader-fullscreen .sv-reader-stage-wrap {
             flex: 1;
+            height: auto;
             min-height: 0;
           }
 
-          .sv-reader-fullscreen .sv-book-sheet {
-            border-radius: 8px;
+          .sv-reader-fullscreen .sv-book-sheet { border-radius: 12px; }
+          .sv-reader-fullscreen .sv-book-page-image-wrap {
+            flex-basis: 38%;
+            min-height: 90px;
           }
-
           .sv-reader-fullscreen .sv-book-page-text {
-            font-size: clamp(15px, 2.5vw, 21px);
-            max-height: 48%;
+            font-size: clamp(16px, 2.5vw, 22px);
+            line-height: 1.75;
           }
-
           .sv-reader-fullscreen .sv-reader-controls {
             flex-shrink: 0;
-            min-height: 42px;
+            min-height: 48px;
           }
 
-          @media (max-width: 480px) {
+          @media (max-width: 600px) {
+            .sv-reader-shell { gap: 9px; }
+            .sv-reader-stage-wrap {
+              height: 66vh;
+              min-height: 390px;
+            }
             .sv-reader-topbar {
-              min-height: 62px;
-              padding: 9px 10px;
+              padding: 10px 11px;
+              border-radius: 13px;
             }
-
-            .sv-book-page-text {
-              font-size: 15px;
-              line-height: 1.5;
-              padding: 32px 15px 27px;
+            .sv-book-sheet { border-radius: 14px; }
+             .sv-book-page-text {
+              font-size: 16px;
+              line-height: 1.72;
+              padding: 17px 20px 42px;
             }
-
-            .sv-book-page-number {
-              top: 10px;
-              left: 10px;
-              font-size: 10px;
-            }
-
+            .sv-book-page-number { right: 15px; bottom: 9px; }
             .sv-reader-controls {
-              min-height: 48px;
+              min-height: 54px;
+              border-radius: 14px;
             }
           }
 
           @media (orientation: landscape) {
-            .sv-reader-fullscreen .sv-reader-stage-wrap {
-              flex: 1;
-              min-height: 0;
+            .sv-reader-fullscreen .sv-reader-page-image-wrap {
+              flex-basis: 32%;
             }
-
-            .sv-reader-fullscreen .sv-book-sheet {
-              width: 100%;
-              height: 100%;
-            }
-
-            .sv-reader-fullscreen .sv-book-page-image {
-              object-fit: contain;
-            }
-
             .sv-reader-fullscreen .sv-book-page-text {
-              max-height: 42%;
               font-size: 15px;
-              line-height: 1.4;
+              line-height: 1.55;
             }
           }
         `}</style>
         
-        {/* HEADER */}
+        {/* READER TOOLBAR */}
         <div className="sv-reader-topbar">
-          <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0 flex-1">
-              {isFullscreen ? (
-                <span className="text-[10px] tracking-[2px] text-orange-400 font-black">
-                  STORYVOID READS
-                </span>
-              ) : (
+          <div className="flex items-center gap-3 min-w-0">
+            {isFullscreen ? (
+              <div className="sv-fullscreen-music flex items-center gap-2 min-w-0 flex-1">
+                {music.length > 0 ? (
+                  <>
+                    <select
+                      value={selectedMusicId}
+                      onChange={e => {
+                        const item = music.find(m => m.id === e.target.value);
+                        if (item) selectMusic(item);
+                      }}
+                      aria-label="Choose reading music"
+                    >
+                      <option value="">Choose music</option>
+                      {music.map(item => (
+                        <option key={item.id} value={item.id}>
+                          {item.title}
+                        </option>
+                      ))}
+                    </select>
+                    <button onClick={() => changeMusic(-1)} disabled={music.length < 2} aria-label="Previous music">‹</button>
+                    <button onClick={() => changeMusic(1)} disabled={music.length < 2} aria-label="Next music">›</button>
+                    <button
+                      onClick={() => setRepeatMusic(v => !v)}
+                      className={repeatMusic ? 'is-active' : ''}
+                      aria-label="Toggle music repeat"
+                    >↻</button>
+                    <button onClick={stopMusic} aria-label="Stop music">Ⅱ</button>
+                  </>
+                ) : (
+                  <span className="text-xs text-gray-400">No reading music available</span>
+                )}
+              </div>
+            ) : (
+              <>
                 <button
                   onClick={() => {
                     setSelectedChapter(null);
                     setMusicUrl('');
                     setSelectedMusicId('');
                   }}
-                  className="text-orange-400 text-sm font-bold"
+                  className="sv-reader-back"
                 >
                   ← Chapters
                 </button>
-              )}
-            </div>
 
-            <div className="flex items-center gap-2 shrink-0">
-              {!isFullscreen && music.length > 0 && (
-                <button
-                  onClick={() => setShowMusic(v => !v)}
-                  className="px-3 py-2 rounded-full text-xs font-bold text-purple-200 border border-purple-400/20 bg-purple-500/15"
-                >
-                  ♫ Reading Music
-                </button>
-              )}
+                <div className="sv-reader-heading min-w-0 flex-1">
+                  <div className="sv-reader-book-title">{selectedBook?.title}</div>
+                  <div className="sv-reader-chapter-title">CHAPTER {selectedChapter.chapter_number}</div>
+                </div>
 
-              <button
-                onClick={onOpenCoinStore}
-                className="px-3 py-2 rounded-full text-xs font-bold text-yellow-200 border border-yellow-500/20 bg-yellow-500/10 whitespace-nowrap"
-              >
-                🪙 {coins} Coins
-              </button>
+                {music.length > 0 && (
+                  <button
+                    onClick={() => setShowMusic(v => !v)}
+                    className={`sv-reader-music-toggle ${showMusic ? 'is-active' : ''}`}
+                    aria-label="Toggle reading music"
+                  >
+                    ♫
+                  </button>
+                )}
+              </>
+            )}
 
-              {isFullscreen && (
-                <button
-                  onClick={toggleOrientation}
-                  className="w-8 h-8 rounded-lg text-gray-300 text-lg"
-                  aria-label="Rotate screen"
-                >
-                  ↻
-                </button>
-              )}
-
-              <button
-                onClick={toggleFullscreen}
-                className="w-8 h-8 rounded-lg text-gray-300 text-lg"
-                aria-label="Toggle fullscreen"
-              >
-                {isFullscreen ? '✕' : '⛶'}
-              </button>
-            </div>
+            <button
+              onClick={toggleFullscreen}
+              className="sv-reader-exit"
+              aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+            >
+              {isFullscreen ? '✕' : '⛶'}
+            </button>
           </div>
 
-          {!isFullscreen && (
-            <div className="mt-2 flex items-center gap-2 min-w-0">
-              <span className="text-white text-sm font-black truncate">
-                {selectedBook?.title}
-              </span>
-              <span className="text-gray-500">·</span>
-              <span className="text-gray-400 text-sm whitespace-nowrap">
-                Chapter {selectedChapter.chapter_number}
-              </span>
+          {showMusic && !isFullscreen && music.length > 0 && (
+            <div className="sv-music-panel">
+              <select
+                value={selectedMusicId}
+                onChange={e => {
+                  const item = music.find(m => m.id === e.target.value);
+                  if (item) selectMusic(item);
+                }}
+              >
+                <option value="">Select Reading Music</option>
+                {music.map(item => (
+                  <option key={item.id} value={item.id}>
+                    {item.title}
+                  </option>
+                ))}
+              </select>
+
+              <button onClick={() => changeMusic(-1)} disabled={music.length < 2}>‹</button>
+              <button onClick={() => changeMusic(1)} disabled={music.length < 2}>›</button>
+              <button
+                onClick={() => setRepeatMusic(v => !v)}
+                className={repeatMusic ? '!text-orange-400' : ''}
+                title="Repeat"
+              >↻</button>
+              <button onClick={stopMusic} title="Stop music">×</button>
             </div>
           )}
         </div>
-
-        {/* MUSIC */}
-        {showMusic && !isFullscreen && music.length > 0 && (
-          <div className="sv-music-panel">
-            <select
-              value={selectedMusicId}
-              onChange={e => {
-                const item = music.find(m => m.id === e.target.value);
-                if (item) selectMusic(item);
-              }}
-            >
-              <option value="">Select Reading Music</option>
-              {music.map(item => (
-                <option key={item.id} value={item.id}>
-                  {item.title}
-                </option>
-              ))}
-            </select>
-
-            <button onClick={() => changeMusic(-1)} disabled={music.length < 2}>
-              ‹
-            </button>
-
-            <button onClick={() => changeMusic(1)} disabled={music.length < 2}>
-              ›
-            </button>
-
-            <button
-              onClick={() => setRepeatMusic(v => !v)}
-              className={repeatMusic ? '!text-orange-400' : ''}
-              title="Repeat"
-            >
-              ↻
-            </button>
-
-            <button onClick={stopMusic} title="Stop music">
-              ×
-            </button>
-          </div>
-        )}
 
         {musicUrl && (
           <audio
@@ -944,9 +1118,17 @@ export const ReadsView: React.FC<Props> = ({
             ‹
           </button>
 
-          <span className="text-xs text-gray-300 font-semibold tabular-nums">
-            {pageIndex + 1} / {pages.length}
-          </span>
+          <div className="sv-reader-page-meta">
+            <div>PAGE {pageIndex + 1} OF {pages.length}</div>
+            <div className="sv-reader-progress-track">
+              <div
+                className="sv-reader-progress"
+                style={{
+                  width: `${((pageIndex + 1) / pages.length) * 100}%`
+                }}
+              />
+            </div>
+          </div>
 
           <button
             disabled={pageIndex === pages.length - 1 || isFlipping}
@@ -955,13 +1137,6 @@ export const ReadsView: React.FC<Props> = ({
           >
             ›
           </button>
-
-          <div
-            className="sv-reader-progress"
-            style={{
-              width: `${((pageIndex + 1) / pages.length) * 100}%`
-            }}
-          />
         </div>
 
         {message && (

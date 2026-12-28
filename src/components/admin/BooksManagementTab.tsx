@@ -17,6 +17,7 @@ interface Chapter {
   title: string;
   coin_price: number;
   is_published: boolean;
+  reading_mode: 'comic' | 'scroll';
 }
 
 interface Page {
@@ -63,6 +64,7 @@ export const BooksManagementTab: React.FC<BooksManagementTabProps> = ({ onBack }
   const [chapterTitle, setChapterTitle] = useState('');
   const [chapterNumber, setChapterNumber] = useState('1');
   const [coinPrice, setCoinPrice] = useState('40');
+  const [chapterReadingMode, setChapterReadingMode] = useState<'comic' | 'scroll'>('comic');
 
   const [pageNumber, setPageNumber] = useState('1');
   const [pageContent, setPageContent] = useState('');
@@ -277,6 +279,7 @@ export const BooksManagementTab: React.FC<BooksManagementTabProps> = ({ onBack }
     setChapterId('');
     setChapterTitle('');
     setCoinPrice('40');
+    setChapterReadingMode('comic');
 
     const { data, error } = await supabase
       .from('book_chapters')
@@ -341,7 +344,8 @@ export const BooksManagementTab: React.FC<BooksManagementTabProps> = ({ onBack }
         book_id: selectedBook.id,
         chapter_number: number,
         title: chapterTitle.trim(),
-        coin_price: price
+        coin_price: price,
+        reading_mode: chapterReadingMode
       };
 
       if (chapterId) {
@@ -365,6 +369,7 @@ export const BooksManagementTab: React.FC<BooksManagementTabProps> = ({ onBack }
       setChapterTitle('');
       setChapterNumber(String(number + 1));
       setCoinPrice('40');
+      setChapterReadingMode('comic');
 
       await openBook(selectedBook);
     } catch (err: any) {
@@ -379,6 +384,7 @@ export const BooksManagementTab: React.FC<BooksManagementTabProps> = ({ onBack }
     setChapterTitle(chapter.title);
     setChapterNumber(String(chapter.chapter_number));
     setCoinPrice(String(chapter.coin_price));
+    setChapterReadingMode(chapter.reading_mode || 'comic');
   };
 
   const deleteChapter = async (chapter: Chapter) => {
@@ -465,7 +471,11 @@ export const BooksManagementTab: React.FC<BooksManagementTabProps> = ({ onBack }
       ? pageImageFiles
       : pageImageFile ? [pageImageFile] : [];
 
-    if (!pageContent.trim() && !pageImageUrl.trim() && selectedImages.length === 0) {
+    if (selectedChapter.reading_mode === 'scroll') {
+      if (!editingPageId && pages.length >= 6) return notify('Scroll Story mein ek chapter ke maximum 6 scenes ho sakte hain.');
+      if (selectedImages.length > 1) return notify('Scroll Story mein har scene ki image aur text alag save karo.');
+      if (!pageContent.trim() || (!pageImageUrl.trim() && selectedImages.length === 0)) return notify('Scroll Story ke har scene mein landscape image aur uska text dono add karo.');
+    } else if (!pageContent.trim() && !pageImageUrl.trim() && selectedImages.length === 0) {
       return notify('Page par text ya image zaroor add karo.');
     }
     if (editingPageId && selectedImages.length > 1) {
@@ -823,6 +833,15 @@ export const BooksManagementTab: React.FC<BooksManagementTabProps> = ({ onBack }
                       {chapterId ? '✏️ Edit Chapter' : '➕ Add New Chapter'}
                     </h3>
 
+                    <div className="space-y-1">
+                      <label className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Reading Format</label>
+                      <select className={inputClass} value={chapterReadingMode} onChange={e => setChapterReadingMode(e.target.value as 'comic' | 'scroll')}>
+                        <option value="comic">Comic Pages · Image is the full story page</option>
+                        <option value="scroll">Scroll Story · Landscape image + text below</option>
+                      </select>
+                      <p className="text-[10px] text-gray-500">Chapter ka format alag set hoga. Existing chapters Comic Pages hi rahenge.</p>
+                    </div>
+
                     <input
                       className={inputClass}
                       type="number"
@@ -870,6 +889,7 @@ export const BooksManagementTab: React.FC<BooksManagementTabProps> = ({ onBack }
                           setChapterTitle('');
                           setChapterNumber(String(chapters.length + 1));
                           setCoinPrice('40');
+                          setChapterReadingMode('comic');
                         }}
                         className="w-full bg-gray-700 text-white rounded-xl p-2 text-xs"
                       >
@@ -894,7 +914,7 @@ export const BooksManagementTab: React.FC<BooksManagementTabProps> = ({ onBack }
                           </p>
 
                           <p className="text-xs text-orange-400 mt-1">
-                            {chapter.coin_price} coins
+                            {chapter.coin_price} coins · {chapter.reading_mode === 'scroll' ? 'Scroll Story' : 'Comic Pages'}
                           </p>
 
                           <p
@@ -1042,16 +1062,16 @@ export const BooksManagementTab: React.FC<BooksManagementTabProps> = ({ onBack }
                 </h3>
 
                 <p className="text-xs text-gray-400 mt-1">
-                  Total pages: {pages.length}
+                  {selectedChapter.reading_mode === 'scroll' ? `Scenes: ${pages.length}/6` : `Total pages: ${pages.length}`}
                 </p>
               </div>
 
-              {!pageFormOpen && (
+              {!pageFormOpen && (selectedChapter.reading_mode !== 'scroll' || pages.length < 6) && (
                 <button
                   onClick={startNewPage}
                   className="w-full bg-orange-500 text-white rounded-xl p-4 text-sm font-bold shadow-lg"
                 >
-                  + Add New Page
+                  {selectedChapter.reading_mode === 'scroll' ? '+ Add Scene' : '+ Add New Page'}
                 </button>
               )}
 
@@ -1061,7 +1081,7 @@ export const BooksManagementTab: React.FC<BooksManagementTabProps> = ({ onBack }
                   className="bg-[#16131c] p-4 rounded-2xl border border-orange-500/40 space-y-3"
                 >
                   <h3 className="text-sm font-bold text-orange-400">
-                    {editingPageId ? '✏️ Edit Page' : '➕ Add New Page'}
+                    {selectedChapter.reading_mode === 'scroll' ? (editingPageId ? '✏️ Edit Scene' : `➕ Add Scene ${pages.length + 1} of 6`) : (editingPageId ? '✏️ Edit Page' : '➕ Add New Page')}
                   </h3>
 
                   <input
@@ -1079,12 +1099,13 @@ export const BooksManagementTab: React.FC<BooksManagementTabProps> = ({ onBack }
                     rows={10}
                     value={pageContent}
                     onChange={e => setPageContent(e.target.value)}
-                    placeholder="Is page ka text yahan likho (optional agar image hai)..."
+                    placeholder={selectedChapter.reading_mode === 'scroll' ? 'Is landscape image ke neeche dikhne wali story likho...' : 'Is page ka text yahan likho (optional agar image hai)...'}
+                    required={selectedChapter.reading_mode === 'scroll'}
                   />
 
                   <div className="border border-orange-500/30 rounded-xl p-3 space-y-2">
                     <p className="text-xs text-orange-400 font-bold">
-                      🖼️ Page Image
+                      {selectedChapter.reading_mode === 'scroll' ? '🖼️ Landscape Scene Image' : '🖼️ Page Image'}
                     </p>
 
                     <input
@@ -1095,12 +1116,12 @@ export const BooksManagementTab: React.FC<BooksManagementTabProps> = ({ onBack }
                     />
 
                     <label className="block text-xs text-gray-400">
-                      Ya phone se image upload karo
+                      {selectedChapter.reading_mode === 'scroll' ? 'Landscape photo upload karo (one image per scene)' : 'Ya phone se image upload karo'}
                       <input
                         ref={pageImageInputRef}
                         type="file"
                         accept="image/*"
-                        multiple={!editingPageId}
+                        multiple={!editingPageId && selectedChapter.reading_mode !== 'scroll'}
                         onChange={e => {
                           const files = Array.from(e.target.files || []);
                           setPageImageFiles(files);
@@ -1156,7 +1177,7 @@ export const BooksManagementTab: React.FC<BooksManagementTabProps> = ({ onBack }
 
               <div className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 space-y-2">
                 <h3 className="text-sm font-bold text-orange-400">
-                  Saved Pages ({pages.length})
+                  {selectedChapter.reading_mode === 'scroll' ? `Saved Scenes (${pages.length}/6)` : `Saved Pages (${pages.length})`}
                 </h3>
 
                 {pages.map(page => (
@@ -1174,7 +1195,7 @@ export const BooksManagementTab: React.FC<BooksManagementTabProps> = ({ onBack }
 
                     <div className="min-w-0 flex-1">
                       <p className="text-xs text-white font-bold">
-                        Page {page.page_number}
+                        {selectedChapter.reading_mode === 'scroll' ? 'Scene' : 'Page'} {page.page_number}
                       </p>
 
                       <p className="text-xs text-gray-500 line-clamp-2">
