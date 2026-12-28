@@ -42,6 +42,12 @@ export const VideoTab: React.FC<{ userEmail?: string }> = ({ userEmail = 'guest'
   const [loadingEpisodes, setLoadingEpisodes] = useState(false);
   const [error, setError] = useState('');
   const [isVideoEnabled, setIsVideoEnabled] = useState<boolean | null>(null);
+  const [featuredSeriesId, setFeaturedSeriesId] = useState('');
+  const [featuredEnabled, setFeaturedEnabled] = useState(true);
+  const [promoTitle, setPromoTitle] = useState('');
+  const [promoMediaUrl, setPromoMediaUrl] = useState('');
+  const [promoLink, setPromoLink] = useState('');
+  const [promoEnabled, setPromoEnabled] = useState(false);
 
   const [videoUrl, setVideoUrl] = useState('');
   const [savedTime, setSavedTime] = useState(0);
@@ -75,13 +81,19 @@ export const VideoTab: React.FC<{ userEmail?: string }> = ({ userEmail = 'guest'
     try {
       const { data: settings, error: settingsError } = await supabase
         .from('video_settings')
-        .select('is_enabled')
+        .select('is_enabled, featured_series_id, featured_enabled, promo_title, promo_media_url, promo_link, promo_enabled')
         .eq('id', 1)
         .single();
 
       if (settingsError) throw settingsError;
 
       setIsVideoEnabled(settings.is_enabled);
+      setFeaturedSeriesId(settings.featured_series_id || '');
+      setFeaturedEnabled(settings.featured_enabled !== false);
+      setPromoTitle(settings.promo_title || '');
+      setPromoMediaUrl(settings.promo_media_url || '');
+      setPromoLink(settings.promo_link || '');
+      setPromoEnabled(settings.promo_enabled === true);
 
       if (!settings.is_enabled) {
         setSeriesList([]);
@@ -336,6 +348,7 @@ export const VideoTab: React.FC<{ userEmail?: string }> = ({ userEmail = 'guest'
   const filteredSeries = selectedGenre === 'All'
     ? seriesList
     : seriesList.filter(item => item.genre === selectedGenre);
+  const featuredVideo = seriesList.find(series => series.id === featuredSeriesId) || (!featuredSeriesId ? seriesList[0] : null);
   const popularSeries = [...seriesList].sort((a, b) =>
     (episodeCounts[b.id] || 0) - (episodeCounts[a.id] || 0)
   ).slice(0, 4);
@@ -643,22 +656,38 @@ export const VideoTab: React.FC<{ userEmail?: string }> = ({ userEmail = 'guest'
             </p>
           )}
 
+          {/* VIDEO PROMO AD */}
+          {promoEnabled && promoMediaUrl && (
+            <a href={promoLink || undefined} target={promoLink ? "_blank" : undefined} rel={promoLink ? "noopener noreferrer" : undefined} onClick={event => { if (!promoLink) event.preventDefault(); }} className="relative block w-full overflow-hidden rounded-2xl border border-purple-400/40 bg-[#17141d] text-left">
+              {/\.(mp4|webm|ogg)(\?|$)/i.test(promoMediaUrl) || promoMediaUrl.toLowerCase().includes('video') ? (
+                <video src={promoMediaUrl} autoPlay muted loop playsInline className="h-40 w-full object-cover" />
+              ) : (
+                <img src={promoMediaUrl} alt={promoTitle || 'Video promo'} className="h-40 w-full object-cover" />
+              )}
+              <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent" />
+              <div className="absolute bottom-0 left-0 p-3">
+                <span className="text-[9px] font-black tracking-widest text-purple-300">📢 VIDEO PROMO</span>
+                <p className="mt-1 text-sm font-black text-white">{promoTitle || 'Special Video Promo'}</p>
+              </div>
+            </a>
+          )}
+
           {/* FEATURED VIDEO */}
-          {seriesList.length > 0 && (
+          {featuredEnabled && featuredVideo && (
             <button
-              onClick={() => openSeries(seriesList[0])}
+              onClick={() => openSeries(featuredVideo)}
               className="relative w-full overflow-hidden rounded-2xl border border-[#302b39] bg-[#17141d] text-left"
             >
-              {seriesList[0].poster_url ? (
-                <img src={seriesList[0].poster_url} alt={seriesList[0].title} className="h-52 w-full object-cover opacity-75" />
+              {featuredVideo.poster_url ? (
+                <img src={featuredVideo.poster_url} alt={featuredVideo.title} className="h-52 w-full object-cover opacity-75" />
               ) : (
                 <div className="h-52 w-full bg-gradient-to-br from-[#39251d] to-[#17141d]" />
               )}
               <div className="absolute inset-0 bg-gradient-to-t from-black via-black/45 to-transparent" />
               <div className="absolute inset-x-0 bottom-0 p-4">
                 <span className="text-[9px] font-black tracking-widest text-orange-300">FEATURED VIDEO</span>
-                <h2 className="mt-1 text-lg font-black text-white">{seriesList[0].title}</h2>
-                <p className="mt-1 line-clamp-2 text-xs text-gray-300">{seriesList[0].description || 'Watch this video series on STORYVOID.'}</p>
+                <h2 className="mt-1 text-lg font-black text-white">{featuredVideo.title}</h2>
+                <p className="mt-1 line-clamp-2 text-xs text-gray-300">{featuredVideo.description || 'Watch this video series on STORYVOID.'}</p>
                 <span className="mt-3 inline-flex rounded-lg bg-[#ff741c] px-4 py-2 text-xs font-bold text-white">▶ Watch Now</span>
               </div>
             </button>
