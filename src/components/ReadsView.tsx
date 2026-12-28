@@ -1266,6 +1266,15 @@ export const ReadsView: React.FC<Props> = ({
             <p className="text-xs text-gray-400 mt-3">
               {selectedBook.description}
             </p>
+
+            <button
+              type="button"
+              onClick={() => toggleBookFollow(selectedBook.id)}
+              className={`mt-3 w-full rounded-lg py-2 text-[11px] font-bold transition-colors ${followedBookIds.includes(selectedBook.id) ? 'bg-orange-950 text-orange-300 border border-orange-700' : 'bg-[#292331] text-white border border-gray-700'}`}
+              aria-label={followedBookIds.includes(selectedBook.id) ? `Unfollow ${selectedBook.title}` : `Follow ${selectedBook.title}`}
+            >
+              {followedBookIds.includes(selectedBook.id) ? '✓ Following' : '+ Follow'}
+            </button>
           </div>
         </div>
 
@@ -1373,14 +1382,6 @@ export const ReadsView: React.FC<Props> = ({
                 <p className="text-[10px] text-orange-400 mt-1">
                   {book.genre}
                 </p>
-                <button
-                  type="button"
-                  onClick={event => { event.stopPropagation(); toggleBookFollow(book.id); }}
-                  className={`mt-3 w-full rounded-lg py-2 text-[11px] font-bold transition-colors ${followedBookIds.includes(book.id) ? 'bg-orange-950 text-orange-300 border border-orange-700' : 'bg-[#292331] text-white border border-gray-700'}`}
-                  aria-label={followedBookIds.includes(book.id) ? `Unfollow ${book.title}` : `Follow ${book.title}`}
-                >
-                  {followedBookIds.includes(book.id) ? '✓ Following' : '+ Follow'}
-                </button>
               </div>
             </button>
           ))}
