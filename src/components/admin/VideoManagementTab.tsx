@@ -54,6 +54,12 @@ export const VideoManagementTab: React.FC<VideoManagementTabProps> = ({ onBack }
   const [videoFile, setVideoFile] = useState<File | null>(null);
 
   const [isVideoEnabled, setIsVideoEnabled] = useState(true);
+  const [featuredSeriesId, setFeaturedSeriesId] = useState('');
+  const [featuredEnabled, setFeaturedEnabled] = useState(true);
+  const [promoTitle, setPromoTitle] = useState('');
+  const [promoMediaUrl, setPromoMediaUrl] = useState('');
+  const [promoLink, setPromoLink] = useState('');
+  const [promoEnabled, setPromoEnabled] = useState(false);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
@@ -84,7 +90,7 @@ export const VideoManagementTab: React.FC<VideoManagementTabProps> = ({ onBack }
           .order('created_at', { ascending: false }),
         supabase
           .from('video_settings')
-          .select('is_enabled')
+          .select('is_enabled, featured_series_id, featured_enabled, promo_title, promo_media_url, promo_link, promo_enabled')
           .eq('id', 1)
           .single()
       ]);
@@ -94,6 +100,12 @@ export const VideoManagementTab: React.FC<VideoManagementTabProps> = ({ onBack }
 
       setSeriesList(seriesResult.data || []);
       setIsVideoEnabled(settingsResult.data.is_enabled);
+      setFeaturedSeriesId(settingsResult.data.featured_series_id || '');
+      setFeaturedEnabled(settingsResult.data.featured_enabled !== false);
+      setPromoTitle(settingsResult.data.promo_title || '');
+      setPromoMediaUrl(settingsResult.data.promo_media_url || '');
+      setPromoLink(settingsResult.data.promo_link || '');
+      setPromoEnabled(settingsResult.data.promo_enabled === true);
     } catch (err: any) {
       notify(err.message || 'Data load nahi hua.');
     } finally {
@@ -546,6 +558,27 @@ export const VideoManagementTab: React.FC<VideoManagementTabProps> = ({ onBack }
     notify('Series publish status changed.');
   };
 
+  const saveVideoHomeSettings = async () => {
+    setSaving(true);
+    try {
+      const { error } = await supabase.from('video_settings').update({
+        featured_series_id: featuredSeriesId || null,
+        featured_enabled: featuredEnabled,
+        promo_title: promoTitle.trim(),
+        promo_media_url: promoMediaUrl.trim(),
+        promo_link: promoLink.trim(),
+        promo_enabled: promoEnabled,
+        updated_at: new Date().toISOString()
+      }).eq('id', 1);
+      if (error) throw error;
+      notify('Featured video and promo settings saved!');
+    } catch (err: any) {
+      notify(err.message || 'Video home settings save nahi hui.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const toggleVideoSystem = async () => {
     const nextValue = !isVideoEnabled;
 
@@ -617,6 +650,32 @@ export const VideoManagementTab: React.FC<VideoManagementTabProps> = ({ onBack }
             {isVideoEnabled ? '🟢 ON' : '🔴 OFF'}
           </button>
         </div>
+      </div>
+
+      <div className="bg-[#16131c] p-4 rounded-2xl border border-orange-500/30 space-y-3">
+        <div>
+          <h3 className="text-sm font-black text-orange-400">⭐ FEATURED VIDEO & PROMO AD</h3>
+          <p className="text-[10px] text-gray-400 mt-1">Choose which published series appears in the Video home banner.</p>
+        </div>
+        <label className="flex items-center justify-between text-xs text-gray-300">Featured Video
+          <input type="checkbox" checked={featuredEnabled} onChange={e => setFeaturedEnabled(e.target.checked)} className="accent-orange-500" />
+        </label>
+        <select value={featuredSeriesId} onChange={e => setFeaturedSeriesId(e.target.value)} className={inputClass}>
+          <option value="">Choose featured video series</option>
+          {seriesList.filter(series => series.is_published).map(series => <option key={series.id} value={series.id}>{series.title}</option>)}
+        </select>
+        <div className="border-t border-gray-800 pt-3 space-y-2">
+          <h4 className="text-xs font-bold text-orange-300">📢 VIDEO PROMO AD</h4>
+          <label className="flex items-center justify-between text-xs text-gray-300">Show promo ad
+            <input type="checkbox" checked={promoEnabled} onChange={e => setPromoEnabled(e.target.checked)} className="accent-orange-500" />
+          </label>
+          <input value={promoTitle} onChange={e => setPromoTitle(e.target.value)} placeholder="Ad title" className={inputClass} />
+          <input value={promoMediaUrl} onChange={e => setPromoMediaUrl(e.target.value)} placeholder="Image or video URL (MP4/WebM)" className={inputClass} />
+          <input value={promoLink} onChange={e => setPromoLink(e.target.value)} placeholder="Ad click link (optional)" className={inputClass} />
+        </div>
+        <button type="button" onClick={saveVideoHomeSettings} disabled={saving} className="w-full rounded-xl bg-orange-500 py-3 text-xs font-bold text-white disabled:opacity-50">
+          {saving ? 'Saving...' : 'Save Featured & Ad Settings'}
+        </button>
       </div>
 
       <div className="bg-[#16131c] p-4 rounded-2xl border border-gray-800">
