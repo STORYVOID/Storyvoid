@@ -54,7 +54,7 @@ export const AppTabContent: React.FC<AppTabContentProps> = ({
       return <HomeTab {...homeProps} />;
 
     case 'video':
-      return <VideoTab />;
+      return <VideoTab userEmail={userEmail} />;
 
     case 'reads':
       return (
