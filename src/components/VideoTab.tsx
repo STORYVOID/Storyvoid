@@ -348,7 +348,7 @@ export const VideoTab: React.FC<{ userEmail?: string }> = ({ userEmail = 'guest'
   const filteredSeries = selectedGenre === 'All'
     ? seriesList
     : seriesList.filter(item => item.genre === selectedGenre);
-  const featuredVideo = seriesList.find(series => series.id === featuredSeriesId) || (!featuredSeriesId ? seriesList[0] : null);
+  const featuredVideo = seriesList.find(series => series.id === featuredSeriesId) || null;
   const popularSeries = [...seriesList].sort((a, b) =>
     (episodeCounts[b.id] || 0) - (episodeCounts[a.id] || 0)
   ).slice(0, 4);
