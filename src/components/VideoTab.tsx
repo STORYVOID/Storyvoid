@@ -53,7 +53,7 @@ export const VideoTab: React.FC<{ userEmail?: string }> = ({ userEmail = 'guest'
   const [savedTime, setSavedTime] = useState(0);
   const [selectedGenre, setSelectedGenre] = useState('All');
   const [viewCounts, setViewCounts] = useState<Record<string, number>>({});
-  const countedPlaybackRef = useRef<string>('');
+  const countedPlaybackRef = useRef(false);
   const [followedVideoSeriesIds, setFollowedVideoSeriesIds] = useState<string[]>([]);
 
   const followsKey = `storyvoid_video_follows_${userEmail.trim().toLowerCase() || 'guest'}`;
@@ -258,8 +258,7 @@ export const VideoTab: React.FC<{ userEmail?: string }> = ({ userEmail = 'guest'
   };
 
   const recordSeriesView = async (seriesId: string) => {
-    if (!seriesId || countedPlaybackRef.current === seriesId) return;
-    countedPlaybackRef.current = seriesId;
+    if (!seriesId) return;
     try {
       const storageKey = 'storyvoid_video_viewer_key';
       let viewerKey = localStorage.getItem(storageKey);
@@ -278,7 +277,6 @@ export const VideoTab: React.FC<{ userEmail?: string }> = ({ userEmail = 'guest'
         setViewCounts(previous => ({ ...previous, [seriesId]: data }));
       }
     } catch (err) {
-      countedPlaybackRef.current = '';
       console.error('Video view tracking error:', err);
     }
   };
@@ -295,6 +293,7 @@ export const VideoTab: React.FC<{ userEmail?: string }> = ({ userEmail = 'guest'
     }
 
     setError('');
+    countedPlaybackRef.current = false;
     setCurrentEpisode(episode);
     setVideoUrl(url);
     setSavedTime(resumeTime);
@@ -431,11 +430,13 @@ export const VideoTab: React.FC<{ userEmail?: string }> = ({ userEmail = 'guest'
                   setSavedTime(0);
                 }
               }}
-              onPlay={() => {
-                if (selectedSeries) void recordSeriesView(selectedSeries.id);
-              }}
               onTimeUpdate={event => {
                 if (!selectedSeries) return;
+
+                if (event.currentTarget.currentTime >= 10 && !countedPlaybackRef.current) {
+                  countedPlaybackRef.current = true;
+                  void recordSeriesView(selectedSeries.id);
+                }
 
                 saveHistory(
                   currentEpisode,
@@ -463,6 +464,7 @@ export const VideoTab: React.FC<{ userEmail?: string }> = ({ userEmail = 'guest'
                   );
                 }
 
+                countedPlaybackRef.current = false;
                 playNext();
               }}
             />
