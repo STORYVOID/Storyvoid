@@ -474,6 +474,80 @@ export const ReadsView: React.FC<Props> = ({
             border-radius: 12px;
           }
 
+          .sv-reader-back {
+            flex-shrink: 0;
+            color: #ff8a3d;
+            font-size: 12px;
+            font-weight: 800;
+            white-space: nowrap;
+          }
+
+          .sv-reader-heading {
+            padding-left: 10px;
+            border-left: 1px solid rgba(255,255,255,.12);
+          }
+
+          .sv-reader-book-title {
+            overflow: hidden;
+            color: #fff;
+            font-size: 13px;
+            font-weight: 900;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+          }
+
+          .sv-reader-chapter-title {
+            margin-top: 3px;
+            color: #9d96a5;
+            font-size: 9px;
+            font-weight: 800;
+            letter-spacing: 1px;
+          }
+
+          .sv-reader-music-toggle,
+          .sv-reader-exit {
+            display: flex;
+            width: 36px;
+            height: 36px;
+            flex-shrink: 0;
+            align-items: center;
+            justify-content: center;
+            border-radius: 11px;
+            color: #ded6e8;
+            background: rgba(255,255,255,.07);
+            font-size: 19px;
+          }
+
+          .sv-reader-music-toggle.is-active {
+            color: #e4c7ff;
+            background: rgba(157,91,220,.22);
+          }
+
+          .sv-fullscreen-music select {
+            min-width: 0;
+            flex: 1;
+            padding: 8px 9px;
+            border-radius: 9px;
+            color: #eee;
+            background: #292332;
+            border: 1px solid rgba(255,255,255,.1);
+            font-size: 11px;
+            outline: none;
+          }
+
+          .sv-fullscreen-music button {
+            width: 32px;
+            height: 32px;
+            flex-shrink: 0;
+            border-radius: 9px;
+            color: #ddd;
+            background: rgba(255,255,255,.07);
+            font-size: 17px;
+          }
+
+          .sv-fullscreen-music button:disabled { opacity: .3; }
+          .sv-fullscreen-music button.is-active { color: #ff8a3d; }
+
           .sv-reader-stage-wrap {
             position: relative;
             width: 100%;
@@ -775,117 +849,108 @@ export const ReadsView: React.FC<Props> = ({
           }
         `}</style>
         
-        {/* HEADER */}
+        {/* READER TOOLBAR */}
         <div className="sv-reader-topbar">
-          <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0 flex-1">
-              {isFullscreen ? (
-                <span className="text-[10px] tracking-[2px] text-orange-400 font-black">
-                  STORYVOID READS
-                </span>
-              ) : (
+          <div className="flex items-center gap-3 min-w-0">
+            {isFullscreen ? (
+              <div className="sv-fullscreen-music flex items-center gap-2 min-w-0 flex-1">
+                {music.length > 0 ? (
+                  <>
+                    <select
+                      value={selectedMusicId}
+                      onChange={e => {
+                        const item = music.find(m => m.id === e.target.value);
+                        if (item) selectMusic(item);
+                      }}
+                      aria-label="Choose reading music"
+                    >
+                      <option value="">Choose music</option>
+                      {music.map(item => (
+                        <option key={item.id} value={item.id}>
+                          {item.title}
+                        </option>
+                      ))}
+                    </select>
+                    <button onClick={() => changeMusic(-1)} disabled={music.length < 2} aria-label="Previous music">‹</button>
+                    <button onClick={() => changeMusic(1)} disabled={music.length < 2} aria-label="Next music">›</button>
+                    <button
+                      onClick={() => setRepeatMusic(v => !v)}
+                      className={repeatMusic ? 'is-active' : ''}
+                      aria-label="Toggle music repeat"
+                    >↻</button>
+                    <button onClick={stopMusic} aria-label="Stop music">Ⅱ</button>
+                  </>
+                ) : (
+                  <span className="text-xs text-gray-400">No reading music available</span>
+                )}
+              </div>
+            ) : (
+              <>
                 <button
                   onClick={() => {
                     setSelectedChapter(null);
                     setMusicUrl('');
                     setSelectedMusicId('');
                   }}
-                  className="text-orange-400 text-sm font-bold"
+                  className="sv-reader-back"
                 >
                   ← Chapters
                 </button>
-              )}
-            </div>
 
-            <div className="flex items-center gap-2 shrink-0">
-              {!isFullscreen && music.length > 0 && (
-                <button
-                  onClick={() => setShowMusic(v => !v)}
-                  className="px-3 py-2 rounded-full text-xs font-bold text-purple-200 border border-purple-400/20 bg-purple-500/15"
-                >
-                  ♫ Reading Music
-                </button>
-              )}
+                <div className="sv-reader-heading min-w-0 flex-1">
+                  <div className="sv-reader-book-title">{selectedBook?.title}</div>
+                  <div className="sv-reader-chapter-title">CHAPTER {selectedChapter.chapter_number}</div>
+                </div>
 
-              <button
-                onClick={onOpenCoinStore}
-                className="px-3 py-2 rounded-full text-xs font-bold text-yellow-200 border border-yellow-500/20 bg-yellow-500/10 whitespace-nowrap"
-              >
-                🪙 {coins} Coins
-              </button>
+                {music.length > 0 && (
+                  <button
+                    onClick={() => setShowMusic(v => !v)}
+                    className={`sv-reader-music-toggle ${showMusic ? 'is-active' : ''}`}
+                    aria-label="Toggle reading music"
+                  >
+                    ♫
+                  </button>
+                )}
+              </>
+            )}
 
-              {isFullscreen && (
-                <button
-                  onClick={toggleOrientation}
-                  className="w-8 h-8 rounded-lg text-gray-300 text-lg"
-                  aria-label="Rotate screen"
-                >
-                  ↻
-                </button>
-              )}
-
-              <button
-                onClick={toggleFullscreen}
-                className="w-8 h-8 rounded-lg text-gray-300 text-lg"
-                aria-label="Toggle fullscreen"
-              >
-                {isFullscreen ? '✕' : '⛶'}
-              </button>
-            </div>
+            <button
+              onClick={toggleFullscreen}
+              className="sv-reader-exit"
+              aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+            >
+              {isFullscreen ? '✕' : '⛶'}
+            </button>
           </div>
 
-          {!isFullscreen && (
-            <div className="mt-2 flex items-center gap-2 min-w-0">
-              <span className="text-white text-sm font-black truncate">
-                {selectedBook?.title}
-              </span>
-              <span className="text-gray-500">·</span>
-              <span className="text-gray-400 text-sm whitespace-nowrap">
-                Chapter {selectedChapter.chapter_number}
-              </span>
+          {showMusic && !isFullscreen && music.length > 0 && (
+            <div className="sv-music-panel">
+              <select
+                value={selectedMusicId}
+                onChange={e => {
+                  const item = music.find(m => m.id === e.target.value);
+                  if (item) selectMusic(item);
+                }}
+              >
+                <option value="">Select Reading Music</option>
+                {music.map(item => (
+                  <option key={item.id} value={item.id}>
+                    {item.title}
+                  </option>
+                ))}
+              </select>
+
+              <button onClick={() => changeMusic(-1)} disabled={music.length < 2}>‹</button>
+              <button onClick={() => changeMusic(1)} disabled={music.length < 2}>›</button>
+              <button
+                onClick={() => setRepeatMusic(v => !v)}
+                className={repeatMusic ? '!text-orange-400' : ''}
+                title="Repeat"
+              >↻</button>
+              <button onClick={stopMusic} title="Stop music">×</button>
             </div>
           )}
         </div>
-
-        {/* MUSIC */}
-        {showMusic && !isFullscreen && music.length > 0 && (
-          <div className="sv-music-panel">
-            <select
-              value={selectedMusicId}
-              onChange={e => {
-                const item = music.find(m => m.id === e.target.value);
-                if (item) selectMusic(item);
-              }}
-            >
-              <option value="">Select Reading Music</option>
-              {music.map(item => (
-                <option key={item.id} value={item.id}>
-                  {item.title}
-                </option>
-              ))}
-            </select>
-
-            <button onClick={() => changeMusic(-1)} disabled={music.length < 2}>
-              ‹
-            </button>
-
-            <button onClick={() => changeMusic(1)} disabled={music.length < 2}>
-              ›
-            </button>
-
-            <button
-              onClick={() => setRepeatMusic(v => !v)}
-              className={repeatMusic ? '!text-orange-400' : ''}
-              title="Repeat"
-            >
-              ↻
-            </button>
-
-            <button onClick={stopMusic} title="Stop music">
-              ×
-            </button>
-          </div>
-        )}
 
         {musicUrl && (
           <audio
