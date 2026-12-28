@@ -279,6 +279,7 @@ export const BooksManagementTab: React.FC<BooksManagementTabProps> = ({ onBack }
     setChapterId('');
     setChapterTitle('');
     setCoinPrice('40');
+    setChapterReadingMode('comic');
 
     const { data, error } = await supabase
       .from('book_chapters')
@@ -1194,7 +1195,7 @@ export const BooksManagementTab: React.FC<BooksManagementTabProps> = ({ onBack }
 
                     <div className="min-w-0 flex-1">
                       <p className="text-xs text-white font-bold">
-                        Page {page.page_number}
+                        {selectedChapter.reading_mode === 'scroll' ? 'Scene' : 'Page'} {page.page_number}
                       </p>
 
                       <p className="text-xs text-gray-500 line-clamp-2">
