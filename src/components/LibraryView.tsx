@@ -327,7 +327,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               : 'bg-[#16131c] text-gray-400 hover:text-white'
           }`}
         >
-          ❤️ Following ({followedSeriesList.length})
+          ❤️ Following ({followedSeriesList.length + followedVideoSeriesList.length})
         </button>
 
         <button
