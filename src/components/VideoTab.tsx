@@ -351,7 +351,7 @@ export const VideoTab: React.FC<{ userEmail?: string }> = ({ userEmail = 'guest'
   const featuredVideo = seriesList.find(series => series.id === featuredSeriesId) || null;
   const popularSeries = [...seriesList].sort((a, b) =>
     (episodeCounts[b.id] || 0) - (episodeCounts[a.id] || 0)
-  ).slice(0, 4);
+  ).slice(0, 15);
   const currentIndex = episodes.findIndex(
     item => item.id === currentEpisode?.id
   );
@@ -700,15 +700,15 @@ export const VideoTab: React.FC<{ userEmail?: string }> = ({ userEmail = 'guest'
                 <h3 className="text-xs font-black tracking-wide text-gray-200">POPULAR VIDEOS</h3>
                 <span className="text-[9px] text-gray-500">Series with more episodes</span>
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="flex gap-3 overflow-x-auto pb-1 snap-x snap-mandatory">
                 {popularSeries.map((series, index) => (
-                  <button key={series.id} onClick={() => openSeries(series)} className="min-w-0 rounded-xl border border-[#302b39] bg-[#17141d] p-2 text-left">
+                  <button key={series.id} onClick={() => openSeries(series)} className="min-w-[31%] w-[31%] snap-start rounded-xl border border-[#302b39] bg-[#17141d] p-1.5 text-left">
                     <div className="relative">
-                      {series.poster_url ? <img src={series.poster_url} alt={series.title} className="h-28 w-full rounded-lg object-cover" /> : <div className="flex h-28 items-center justify-center rounded-lg bg-[#25202c]">🎬</div>}
-                      <span className="absolute left-1 top-1 rounded bg-black/75 px-2 py-1 text-[9px] font-black text-orange-300">#{index + 1}</span>
+                      {series.poster_url ? <img src={series.poster_url} alt={series.title} className="h-24 w-full rounded-lg object-cover" /> : <div className="flex h-24 items-center justify-center rounded-lg bg-[#25202c]">🎬</div>}
+                      <span className="absolute left-1 top-1 rounded bg-black/75 px-1.5 py-1 text-[8px] font-black text-orange-300">#{index + 1}</span>
                     </div>
-                    <p className="mt-2 truncate text-xs font-bold text-white">{series.title}</p>
-                    <p className="mt-1 text-[9px] text-gray-400">{episodeCounts[series.id] || 0} episodes</p>
+                    <p className="mt-1.5 truncate text-[11px] font-bold text-white">{series.title}</p>
+                    <p className="mt-0.5 text-[8px] text-gray-400">{episodeCounts[series.id] || 0} episodes</p>
                   </button>
                 ))}
               </div>
@@ -739,37 +739,30 @@ export const VideoTab: React.FC<{ userEmail?: string }> = ({ userEmail = 'guest'
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-3">
-              {filteredSeries.map(series => (
-                <button
-                  key={series.id}
-                  onClick={() => openSeries(series)}
-                  className="min-w-0 rounded-xl border border-[#302b39] bg-[#17141d] p-2.5 text-left overflow-hidden hover:border-orange-500 transition-all"
-                >
-                  {series.poster_url ? (
-                    <img
-                      src={series.poster_url}
-                      alt={series.title}
-                      className="w-full h-36 rounded-lg object-cover"
-                    />
-                  ) : (
-                    <div className="w-full h-36 rounded-lg bg-[#25202c] flex items-center justify-center text-3xl">
-                      🎬
-                    </div>
-                  )}
-
-                  <span className="inline-block mt-2 rounded-md bg-[#542b20] text-[#ffbb83] px-2 py-0.5 text-[9px] font-bold">
-                    {series.genre || 'Video'}
-                  </span>
-
-                  <h3 className="text-xs font-bold text-white mt-1 truncate">
-                    {series.title}
-                  </h3>
-
-                  <p className="text-[10px] text-gray-400 mt-1 line-clamp-2">
-                    {series.description || 'Watch this video series.'}
-                  </p>
-                </button>
+            <div className="space-y-3">
+              {Array.from({ length: Math.ceil(filteredSeries.length / 5) }, (_, rowIndex) => (
+                <div key={rowIndex} className="flex gap-3 overflow-x-auto pb-1 snap-x snap-mandatory">
+                  {filteredSeries.slice(rowIndex * 5, rowIndex * 5 + 5).map(series => (
+                    <button
+                      key={series.id}
+                      onClick={() => openSeries(series)}
+                      className="min-w-[31%] w-[31%] snap-start rounded-xl border border-[#302b39] bg-[#17141d] p-1.5 text-left overflow-hidden hover:border-orange-500 transition-all"
+                    >
+                      {series.poster_url ? (
+                        <img src={series.poster_url} alt={series.title} className="w-full h-28 rounded-lg object-cover" />
+                      ) : (
+                        <div className="w-full h-28 rounded-lg bg-[#25202c] flex items-center justify-center text-2xl">🎬</div>
+                      )}
+                      <span className="inline-block mt-1.5 rounded-md bg-[#542b20] text-[#ffbb83] px-1.5 py-0.5 text-[8px] font-bold">
+                        {series.genre || 'Video'}
+                      </span>
+                      <h3 className="text-[11px] font-bold text-white mt-1 truncate">{series.title}</h3>
+                      <p className="text-[9px] text-gray-400 mt-0.5 line-clamp-2">
+                        {series.description || 'Watch this video series.'}
+                      </p>
+                    </button>
+                  ))}
+                </div>
               ))}
             </div>
           )}
