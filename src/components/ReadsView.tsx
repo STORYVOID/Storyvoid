@@ -345,6 +345,29 @@ export const ReadsView: React.FC<Props> = ({
 
     if (error) {
       console.error('Reading progress error:', error);
+      return;
+    }
+
+    // Keep only the 10 most recently read books for this user.
+    const { data: recentProgress, error: historyError } = await supabase
+      .from('book_reading_progress')
+      .select('book_id')
+      .eq('user_id', userId)
+      .order('updated_at', { ascending: false });
+
+    if (historyError) {
+      console.error('Reading history limit error:', historyError);
+      return;
+    }
+
+    const keepBookIds = (recentProgress || []).slice(0, 10).map((item: any) => item.book_id);
+    if (keepBookIds.length) {
+      const { error: cleanupError } = await supabase
+        .from('book_reading_progress')
+        .delete()
+        .eq('user_id', userId)
+        .not('book_id', 'in', `(${keepBookIds.join(',')})`);
+      if (cleanupError) console.error('Old reading history cleanup error:', cleanupError);
     }
   };
 
