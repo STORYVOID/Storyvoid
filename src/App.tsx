@@ -463,7 +463,7 @@ export default function App() {
       history = history.filter((item: any) => item.id !== episode.id);
       history.unshift(episode);
 
-      if (history.length > 25) history.pop();
+      history = history.slice(0, 10);
 
       localStorage.setItem(historyKey, JSON.stringify(history));
 
