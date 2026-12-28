@@ -1,4 +1,3 @@
-
 import React, { useEffect, useState } from 'react';
 import { supabase } from '../supabaseClient';
 
@@ -33,13 +32,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [profileError, setProfileError] = useState('');
   const [profileMessage, setProfileMessage] = useState('');
 
-  const coinPacks = [
-    { coins: 100, price: 29 },
-    { coins: 350, price: 99 },
-    { coins: 600, price: 149 },
-    { coins: 900, price: 199 },
-  ];
-
   useEffect(() => {
     let active = true;
 
@@ -48,13 +40,10 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       setProfileError('');
 
       try {
-        const { data: userData, error: userError } =
-          await supabase.auth.getUser();
-
+        const { data: userData, error: userError } = await supabase.auth.getUser();
         if (userError) throw userError;
 
         const user = userData.user;
-
         if (!user) throw new Error('Please login again.');
 
         const { data, error } = await supabase
@@ -65,17 +54,14 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
         if (error) throw error;
 
-        let savedUsername = data?.username || '';
+        const savedUsername = data?.username || '';
 
         if (!data) {
-          const { error: insertError } = await supabase
-            .from('profiles')
-            .insert({
-              id: user.id,
-              email: user.email || userEmail,
-            });
-
-          if (insertError && !insertError.message.includes('duplicate')) {
+          const { error: insertError } = await supabase.from('profiles').insert({
+            id: user.id,
+            email: user.email || userEmail,
+          });
+          if (insertError && !insertError.message.toLowerCase().includes('duplicate')) {
             throw insertError;
           }
         }
@@ -85,17 +71,66 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           setNewUsername(savedUsername);
         }
       } catch (error: any) {
-        if (active) {
-          setProfileError(error.message || 'Could not load profile.');
-        }
+        if (active) setProfileError(error?.message || 'Could not load profile.');
       } finally {
         if (active) setLoading(false);
       }
     };
 
     void loadProfile();
+    return () => {
+      active = false;
+    };
+  }, [userEmail]);
 
-    return (
+  const saveUsername = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const cleanUsername = newUsername.trim().toLowerCase();
+
+    if (!/^[a-z0-9_]{3,20}$/.test(cleanUsername)) {
+      setProfileError('Username 3–20 characters ka hona chahiye. Letters, numbers aur underscore use karo.');
+      return;
+    }
+
+    setSaving(true);
+    setProfileError('');
+    setProfileMessage('');
+
+    try {
+      const { data: userData, error: userError } = await supabase.auth.getUser();
+      if (userError) throw userError;
+      if (!userData.user) throw new Error('Please login again.');
+
+      const { error } = await supabase
+        .from('profiles')
+        .upsert(
+          {
+            id: userData.user.id,
+            email: userData.user.email || userEmail,
+            username: cleanUsername,
+          },
+          { onConflict: 'id' }
+        );
+
+      if (error) {
+        if (error.code === '23505') throw new Error('Ye username pehle se kisi aur ne le rakha hai.');
+        throw error;
+      }
+
+      setUsername(cleanUsername);
+      setNewUsername(cleanUsername);
+      setEditing(false);
+      setProfileMessage('Username successfully update ho gaya.');
+    } catch (error: any) {
+      setProfileError(error?.message || 'Username save nahi ho paya.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const progress = Math.min(100, Math.max(0, (adsWatched / 5) * 100));
+
+  return (
     <div className="mx-auto w-full max-w-xl space-y-4 px-4 pb-24">
       <div className="pt-2">
         <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-orange-400">YOUR STORYVOID</p>
@@ -118,6 +153,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             Logout
           </button>
         </div>
+
         <button
           type="button"
           onClick={() => {
@@ -137,7 +173,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             <input
               type="text"
               value={newUsername}
-              onChange={(e) => setNewUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''))}
+              onChange={(event) => setNewUsername(event.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''))}
               placeholder="Enter unique username"
               maxLength={20}
               autoComplete="username"
@@ -180,7 +216,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           <span className="rounded-full border border-yellow-500/20 bg-yellow-500/10 px-2.5 py-1 text-[10px] font-bold text-yellow-300">{adsWatched}/5 today</span>
         </div>
         <div className="h-2 overflow-hidden rounded-full bg-white/10">
-          <div className="h-full rounded-full bg-yellow-400 transition-all" style={{ width: `${Math.min(100, Math.max(0, adsWatched / 5 * 100))}%` }} />
+          <div className="h-full rounded-full bg-yellow-400 transition-all" style={{ width: `${progress}%` }} />
         </div>
         <div className="flex items-center justify-between gap-3">
           <p className="text-[10px] text-gray-400">+6 coins per ad · Up to 30 coins/day</p>
@@ -203,4 +239,3 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     </div>
   );
 };
-        
