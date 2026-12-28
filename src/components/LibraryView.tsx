@@ -200,9 +200,17 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         const videoSaved = localStorage.getItem(`storyvoid_video_history_${normalizedEmail}`);
         const audioItems = audioSaved ? JSON.parse(audioSaved) : [];
         const videoItems = videoSaved ? JSON.parse(videoSaved) : [];
+        const limitedAudioItems = Array.isArray(audioItems) ? audioItems.slice(0, 10) : [];
+        const limitedVideoItems = Array.isArray(videoItems) ? videoItems.slice(0, 10) : [];
+        if (audioSaved && Array.isArray(audioItems) && audioItems.length > 10) {
+          localStorage.setItem(`storyvoid_history_${normalizedEmail}`, JSON.stringify(limitedAudioItems));
+        }
+        if (videoSaved && Array.isArray(videoItems) && videoItems.length > 10) {
+          localStorage.setItem(`storyvoid_video_history_${normalizedEmail}`, JSON.stringify(limitedVideoItems));
+        }
         if (active) {
-          setHistoryEpisodes(Array.isArray(audioItems) ? audioItems.slice(0, 10) : []);
-          setVideoHistory(Array.isArray(videoItems) ? videoItems.slice(0, 10) : []);
+          setHistoryEpisodes(limitedAudioItems);
+          setVideoHistory(limitedVideoItems);
         }
 
         const { data: authData } = await supabase.auth.getUser();
@@ -477,7 +485,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 </div>
               </section>
             )}
-
+          </div>
         )
       )}
       </>
