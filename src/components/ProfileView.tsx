@@ -18,6 +18,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   userEmail,
   isAdmin,
   onLogout,
+  onOpenCoinStore,
   onWatchAd,
   coins,
   adsWatched = 0,
@@ -94,94 +95,29 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
     void loadProfile();
 
-    return () => {
-      active = false;
-    };
-  }, [userEmail]);
+    return (
+    <div className="mx-auto w-full max-w-xl space-y-4 px-4 pb-24">
+      <div className="pt-2">
+        <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-orange-400">YOUR STORYVOID</p>
+        <h2 className="mt-1 text-2xl font-black text-white">My Profile</h2>
+      </div>
 
-  const saveUsername = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setProfileError('');
-    setProfileMessage('');
-
-    const cleanUsername = newUsername.trim().toLowerCase();
-
-    if (!/^[a-z0-9_]{3,20}$/.test(cleanUsername)) {
-      setProfileError(
-        'Username must be 3-20 characters. Use letters, numbers or _.'
-      );
-      return;
-    }
-
-    setSaving(true);
-
-    try {
-      const { data: userData, error: userError } =
-        await supabase.auth.getUser();
-
-      if (userError) throw userError;
-
-      const user = userData.user;
-
-      if (!user) throw new Error('Please login again.');
-
-      const { error } = await supabase
-        .from('profiles')
-        .update({ username: cleanUsername })
-        .eq('id', user.id);
-
-      if (error) {
-        if (
-          error.code === '23505' ||
-          error.message.toLowerCase().includes('duplicate')
-        ) {
-          throw new Error('This username is already taken.');
-        }
-        throw error;
-      }
-
-      setUsername(cleanUsername);
-      setNewUsername(cleanUsername);
-      setEditing(false);
-      setProfileMessage('Username updated successfully!');
-    } catch (error: any) {
-      setProfileError(error.message || 'Could not update username.');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <div className="p-4 space-y-4 max-w-xl mx-auto pb-20">
-      <h2 className="text-sm font-black text-orange-500 uppercase tracking-wider">
-        👤 My Profile
-      </h2>
-
-      {/* User Info Card */}
-      <div className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 shadow-lg">
-        <div className="flex justify-between items-center gap-3">
-          <div className="min-w-0">
-            <span className="text-[10px] text-orange-400 font-bold uppercase tracking-widest">
-              {isAdmin ? 'Administrator' : 'STORYVOID Listener'}
-            </span>
-
-            <h3 className="text-base font-black text-white mt-1 truncate">
-              {loading ? 'Loading profile...' : username ? `@${username}` : 'Username not set'}
-            </h3>
-
-            <p className="text-[10px] text-gray-500 mt-1">
-              Your public profile name
-            </p>
+      <section className="overflow-hidden rounded-2xl border border-[#393141] bg-gradient-to-br from-[#28202f] via-[#1b1722] to-[#15121a] p-4 shadow-lg">
+        <div className="flex items-center gap-3">
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-orange-400/30 bg-orange-500/15 text-2xl text-orange-300">
+            {isAdmin ? '👑' : '🎧'}
           </div>
-
-          <button
-            onClick={onLogout}
-            className="shrink-0 bg-red-950/60 hover:bg-red-900 text-red-400 border border-red-800/50 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-md"
-          >
+          <div className="min-w-0 flex-1">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-orange-300">{isAdmin ? 'Administrator' : 'Storyvoid Member'}</p>
+            <h3 className="mt-1 truncate text-base font-black text-white">
+              {loading ? 'Loading profile...' : username ? `@${username}` : 'Set your username'}
+            </h3>
+            <p className="mt-1 truncate text-[11px] text-gray-400">{userEmail}</p>
+          </div>
+          <button type="button" onClick={onLogout} className="shrink-0 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-[10px] font-bold text-red-300 transition hover:bg-red-500/20">
             Logout
           </button>
         </div>
-
         <button
           type="button"
           onClick={() => {
@@ -191,158 +127,78 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             setProfileMessage('');
           }}
           disabled={loading}
-          className="mt-4 w-full bg-orange-500/10 border border-orange-500/30 text-orange-400 rounded-xl py-2.5 text-xs font-bold disabled:opacity-50"
+          className="mt-4 w-full rounded-xl border border-orange-400/30 bg-orange-500/10 py-2.5 text-xs font-bold text-orange-300 transition hover:bg-orange-500/15 disabled:opacity-50"
         >
-          {editing ? 'Cancel Edit' : '✏️ Edit Username'}
+          {editing ? 'Cancel editing' : '✏️ Edit username'}
         </button>
 
         {editing && (
-          <form onSubmit={saveUsername} className="mt-3 space-y-3">
+          <form onSubmit={saveUsername} className="mt-3 space-y-3 rounded-xl border border-white/10 bg-black/20 p-3">
             <input
               type="text"
               value={newUsername}
-              onChange={(e) =>
-                setNewUsername(
-                  e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '')
-                )
-              }
+              onChange={(e) => setNewUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''))}
               placeholder="Enter unique username"
               maxLength={20}
               autoComplete="username"
-              className="w-full bg-[#0f0d13] border border-gray-700 focus:border-orange-500 rounded-xl p-3 text-sm text-white outline-none"
+              className="w-full rounded-xl border border-gray-700 bg-[#0f0d13] p-3 text-sm text-white outline-none focus:border-orange-500"
               required
             />
-
-            <p className="text-[10px] text-gray-500">
-              3-20 characters. Letters, numbers and underscore only.
-            </p>
-
-            <button
-              type="submit"
-              disabled={saving}
-              className="w-full bg-orange-500 hover:bg-orange-600 text-white font-bold py-3 rounded-xl text-xs disabled:opacity-50"
-            >
-              {saving ? 'Saving...' : 'Save Username'}
+            <p className="text-[10px] text-gray-500">3–20 characters. Letters, numbers and underscore only.</p>
+            <button type="submit" disabled={saving} className="w-full rounded-xl bg-orange-500 py-3 text-xs font-black text-white disabled:opacity-50">
+              {saving ? 'Saving...' : 'Save username'}
             </button>
           </form>
         )}
+        {profileError && <p className="mt-3 rounded-lg bg-red-500/10 p-2 text-xs text-red-300">{profileError}</p>}
+        {profileMessage && <p className="mt-3 rounded-lg bg-green-500/10 p-2 text-xs text-green-300">{profileMessage}</p>}
+      </section>
 
-        {profileError && (
-          <p className="text-red-400 text-xs mt-3 bg-red-500/10 p-2 rounded-lg">
-            {profileError}
-          </p>
-        )}
-
-        {profileMessage && (
-          <p className="text-green-400 text-xs mt-3 bg-green-500/10 p-2 rounded-lg">
-            {profileMessage}
-          </p>
-        )}
-      </div>
-
-      {/* Wallet Balance Card */}
-      <div className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 flex justify-between items-center shadow-lg">
-        <div className="flex items-center space-x-3">
-          <div className="w-10 h-10 bg-yellow-500/20 text-yellow-400 rounded-xl flex items-center justify-center text-lg">
-            🟡
-          </div>
+      <section className="rounded-2xl border border-yellow-500/20 bg-[#1b1820] p-4 shadow-md">
+        <div className="flex items-center justify-between gap-3">
           <div>
-            <span className="text-[10px] text-gray-400 uppercase tracking-wider">
-              Wallet Balance
-            </span>
-            <h3 className="text-sm font-black text-yellow-400">
-              {coins} Coins Available
-            </h3>
-          </div>
-        </div>
-      </div>
-
-      {/* Coin Packs - Coming Soon */}
-      <div className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 shadow-lg space-y-3">
-        <div className="flex items-center justify-between">
-          <h3 className="text-xs font-black text-orange-400 uppercase tracking-wider">
-            💰 Buy Coins
-          </h3>
-          <span className="bg-orange-500/20 text-orange-400 text-[9px] font-extrabold px-2 py-1 rounded-full border border-orange-500/30">
-            COMING SOON
-          </span>
-        </div>
-
-        <p className="text-[10px] text-gray-400">
-          Choose your coin pack. Purchases will be available soon.
-        </p>
-
-        <div className="grid grid-cols-2 gap-2.5">
-          {coinPacks.map((pack) => (
-            <div
-              key={pack.coins}
-              className="p-3 rounded-xl border border-gray-800 bg-[#121017] text-center"
-            >
-              <div className="text-yellow-400 text-sm font-black">
-                🟡 {pack.coins} Coins
-              </div>
-
-              <div className="text-xs font-bold text-white mt-1">
-                ₹{pack.price}
-              </div>
-
-              <div className="text-[10px] text-orange-400 font-bold mt-2">
-                COMING SOON
-              </div>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400">Your wallet</p>
+            <div className="mt-1 flex items-center gap-2">
+              <span className="text-xl">🟡</span>
+              <h3 className="text-2xl font-black tabular-nums text-yellow-300">{coins}</h3>
+              <span className="pt-1 text-xs font-semibold text-gray-300">Coins</span>
             </div>
-          ))}
-        </div>
-
-        <p className="text-[10px] text-center text-gray-500">
-          No payment will be charged and no coins will be added.
-        </p>
-      </div>
-
-      {/* Earn Free Coins */}
-      <div className="rounded-2xl border border-[#302b39] bg-[#17141d] p-3 space-y-2 shadow-md">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <h3 className="font-bold text-[#ffd329] text-xs flex items-center gap-1">
-              🟡 EARN FREE COINS ({adsWatched}/5 Ads Watched)
-            </h3>
-
-            <p className="text-[10px] text-gray-300 mt-0.5">
-              Watch rewarded ad to get instant +6 coins! (Max 30/day)
-            </p>
+            <p className="mt-1 text-[10px] text-gray-500">Available balance</p>
           </div>
-
-          <button
-            onClick={onWatchAd}
-            disabled={adsWatched >= 5 || isClaimingReward}
-            className={`shrink-0 rounded-xl px-3.5 py-1.5 text-xs font-black transition-all ${
-              adsWatched >= 5 || isClaimingReward
-                ? 'bg-gray-700 text-gray-400 cursor-not-allowed'
-                : 'bg-[#f4bd00] text-black cursor-pointer hover:bg-yellow-400'
-            }`}
-          >
-            {isClaimingReward
-              ? 'Loading Ad...'
-              : adsWatched >= 5
-                ? 'Limit Reached'
-                : 'Watch Ad'}
+          <button type="button" onClick={onOpenCoinStore} className="rounded-xl bg-yellow-400 px-4 py-2.5 text-xs font-black text-black transition hover:bg-yellow-300">
+            Get Coins
           </button>
         </div>
+      </section>
 
-        {adMessage && (
-          <p className="text-[10px] text-orange-400 font-semibold bg-[#121017] p-1.5 rounded-lg text-center">
-            {adMessage}
-          </p>
-        )}
-      </div>
+      <section className="space-y-3 rounded-2xl border border-[#393141] bg-[#17141d] p-4 shadow-md">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-extrabold text-white">Earn free coins</h3>
+            <p className="mt-1 text-[10px] text-gray-400">Watch rewarded ads and collect coins.</p>
+          </div>
+          <span className="rounded-full border border-yellow-500/20 bg-yellow-500/10 px-2.5 py-1 text-[10px] font-bold text-yellow-300">{adsWatched}/5 today</span>
+        </div>
+        <div className="h-2 overflow-hidden rounded-full bg-white/10">
+          <div className="h-full rounded-full bg-yellow-400 transition-all" style={{ width: `${Math.min(100, Math.max(0, adsWatched / 5 * 100))}%` }} />
+        </div>
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-[10px] text-gray-400">+6 coins per ad · Up to 30 coins/day</p>
+          <button
+            type="button"
+            onClick={onWatchAd}
+            disabled={adsWatched >= 5 || isClaimingReward}
+            className={`shrink-0 rounded-xl px-4 py-2.5 text-xs font-black transition ${adsWatched >= 5 || isClaimingReward ? 'cursor-not-allowed bg-gray-700 text-gray-400' : 'bg-yellow-400 text-black hover:bg-yellow-300'}`}
+          >
+            {isClaimingReward ? 'Loading...' : adsWatched >= 5 ? 'Daily limit reached' : 'Watch ad'}
+          </button>
+        </div>
+        {adMessage && <p className="rounded-lg bg-black/20 p-2 text-center text-[11px] font-semibold text-orange-300">{adMessage}</p>}
+      </section>
 
-      {/* Welcome Note */}
-      <div className="bg-[#16131c] p-4 rounded-2xl border border-gray-800 text-center space-y-1 shadow-md">
-        <h4 className="text-xs font-bold text-orange-400">
-          ✨ Welcome to StoryVoid!
-        </h4>
-        <p className="text-[11px] text-gray-400 leading-relaxed">
-          Enjoy listening to serialized audio stories and unlock premium episodes anytime.
-        </p>
+      <div className="rounded-xl border border-white/5 bg-[#17141d]/70 px-4 py-3 text-center">
+        <p className="text-[10px] text-gray-500">Made for stories worth staying up for.</p>
+        <p className="mt-1 text-[10px] font-bold tracking-widest text-orange-400">STORYVOID</p>
       </div>
     </div>
   );
