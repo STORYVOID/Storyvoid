@@ -47,6 +47,9 @@ export const VideoTab: React.FC<{ userEmail?: string }> = ({ userEmail = 'guest'
   const [savedTime, setSavedTime] = useState(0);
   const [selectedGenre, setSelectedGenre] = useState('All');
   const [episodeCounts, setEpisodeCounts] = useState<Record<string, number>>({});
+  const [followedVideoSeriesIds, setFollowedVideoSeriesIds] = useState<string[]>([]);
+
+  const followsKey = `storyvoid_video_follows_${userEmail.trim().toLowerCase() || 'guest'}`;
 
   const lastSaveRef = useRef<Record<string, number>>({});
 
@@ -55,6 +58,14 @@ export const VideoTab: React.FC<{ userEmail?: string }> = ({ userEmail = 'guest'
   useEffect(() => {
     loadVideoSystem();
     loadHistory();
+    try {
+      const savedFollows = localStorage.getItem(followsKey);
+      const parsedFollows = savedFollows ? JSON.parse(savedFollows) : [];
+      setFollowedVideoSeriesIds(Array.isArray(parsedFollows) ? parsedFollows : []);
+    } catch (err) {
+      console.error('Video follows loading error:', err);
+      setFollowedVideoSeriesIds([]);
+    }
   }, [userEmail]);
 
   const loadVideoSystem = async () => {
@@ -119,6 +130,20 @@ export const VideoTab: React.FC<{ userEmail?: string }> = ({ userEmail = 'guest'
     } catch (err) {
       console.error('Video history error:', err);
     }
+  };
+
+  const toggleVideoFollow = (series: VideoSeries) => {
+    setFollowedVideoSeriesIds(previous => {
+      const updated = previous.includes(series.id)
+        ? previous.filter(id => id !== series.id)
+        : [...previous, series.id];
+      try {
+        localStorage.setItem(followsKey, JSON.stringify(updated));
+      } catch (err) {
+        console.error('Could not save video follows:', err);
+      }
+      return updated;
+    });
   };
 
   const clearHistory = () => {
@@ -523,7 +548,9 @@ export const VideoTab: React.FC<{ userEmail?: string }> = ({ userEmail = 'guest'
           )}
 
           <div>
-            <span className="inline-block rounded-md bg-[#542b20] text-[#ffbb83] px-2 py-1 text-[9px] font-bold">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <span className="inline-block rounded-md bg-[#542b20] text-[#ffbb83] px-2 py-1 text-[9px] font-bold">
               {selectedSeries.genre || 'Video'}
             </span>
 
@@ -531,11 +558,20 @@ export const VideoTab: React.FC<{ userEmail?: string }> = ({ userEmail = 'guest'
               {selectedSeries.title}
             </h2>
 
-            {selectedSeries.description && (
-              <p className="text-xs text-gray-400 mt-2">
-                {selectedSeries.description}
-              </p>
-            )}
+                {selectedSeries.description && (
+                  <p className="text-xs text-gray-400 mt-2">
+                    {selectedSeries.description}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => toggleVideoFollow(selectedSeries)}
+                className={`shrink-0 rounded-xl px-3 py-2 text-[11px] font-bold border transition-colors ${followedVideoSeriesIds.includes(selectedSeries.id) ? 'border-orange-500 bg-orange-500/15 text-orange-300' : 'border-[#ff741c] bg-[#ff741c] text-white'}`}
+              >
+                {followedVideoSeriesIds.includes(selectedSeries.id) ? '❤️ Following' : '＋ Follow'}
+              </button>
+            </div>
           </div>
 
           <div className="space-y-2">
