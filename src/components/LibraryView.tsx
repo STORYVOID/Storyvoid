@@ -24,6 +24,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const [loadingSearchCatalogs, setLoadingSearchCatalogs] = useState(false);
   const [followedSeriesIds, setFollowedSeriesIds] = useState<string[]>([]);
   const [followedVideoSeriesIds, setFollowedVideoSeriesIds] = useState<string[]>([]);
+  const [followedBookIds, setFollowedBookIds] = useState<string[]>([]);
   const [historyEpisodes, setHistoryEpisodes] = useState<any[]>([]);
   const [videoHistory, setVideoHistory] = useState<any[]>([]);
   const [readHistory, setReadHistory] = useState<any[]>([]);
@@ -77,6 +78,18 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const matchingReads = books.filter((item: any) =>
     matchesSearch(item.title, item.genre, item.description)
   );
+
+  // LOAD FOLLOWED READS BOOKS FROM THE SAME USER'S LOCAL LIBRARY
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(`storyvoid_reads_follows_${(userEmail || 'guest').trim().toLowerCase()}`);
+      const parsed = saved ? JSON.parse(saved) : [];
+      setFollowedBookIds(Array.isArray(parsed) ? parsed : []);
+    } catch (error) {
+      console.error('Library Reads follows loading error:', error);
+      setFollowedBookIds([]);
+    }
+  }, [userEmail]);
 
   // LOAD FOLLOWED VIDEO SERIES FROM THE SAME USER'S LOCAL LIBRARY
   useEffect(() => {
@@ -184,6 +197,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   );
   const followedVideoSeriesList = videoSeries.filter((item: any) =>
     followedVideoSeriesIds.includes(item.id)
+  );
+  const followedBooksList = books.filter((item: any) =>
+    followedBookIds.includes(item.id)
   );
 
   // LOAD AUDIO, VIDEO AND READ HISTORY
@@ -368,7 +384,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               Try again
             </button>
           </div>
-        ) : followedSeriesList.length === 0 && followedVideoSeriesList.length === 0 ? (
+        ) : followedSeriesList.length === 0 && followedVideoSeriesList.length === 0 && followedBooksList.length === 0 ? (
           <div className="text-center py-12 space-y-2">
             <p className="text-2xl">🤍</p>
             <p className="text-xs text-gray-400">
@@ -409,6 +425,21 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 </p>
               </button>
             ))}
+                </div>
+              </section>
+            )}
+            {followedBooksList.length > 0 && (
+              <section className="space-y-2">
+                <h3 className="text-xs font-extrabold text-white">📖 Reads Books ({followedBooksList.length})</h3>
+                <div className="grid grid-cols-2 gap-3">
+                  {followedBooksList.map((item: any) => (
+                    <button key={item.id} onClick={() => onOpenTab('reads')}
+                      className="rounded-xl border border-gray-800 bg-[#16131c] p-2.5 text-left overflow-hidden cursor-pointer hover:border-orange-500 transition-all shadow-md">
+                      {item.cover_url ? <img src={item.cover_url} alt={item.title} className="w-full h-32 rounded-lg object-cover border border-gray-800"/> : <div className="w-full h-32 rounded-lg bg-[#211c27] flex items-center justify-center">📖</div>}
+                      <h3 className="font-bold text-xs mt-2 truncate text-white">{item.title}</h3>
+                      <p className="text-[10px] text-orange-400 mt-1">{item.genre || 'Reads'}</p>
+                    </button>
+                  ))}
                 </div>
               </section>
             )}
