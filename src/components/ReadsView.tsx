@@ -382,15 +382,16 @@ export const ReadsView: React.FC<Props> = ({
           />
         </div>
       ) : (
-        <div className="sv-book-no-image">
-          <span>STORYVOID READS</span>
-        </div>
-      )}
-
-      {page?.content?.trim() && (
-        <div className="sv-book-page-text">
-          {page.content}
-        </div>
+        <>
+          <div className="sv-book-no-image">
+            <span>STORYVOID READS</span>
+          </div>
+          {page?.content?.trim() && (
+            <div className="sv-book-page-text">
+              {page.content}
+            </div>
+          )}
+        </>
       )}
 
       <div className="sv-book-page-number">
@@ -555,16 +556,15 @@ export const ReadsView: React.FC<Props> = ({
           }
 
           .sv-book-page-image-wrap {
-            position: relative;
-            flex: 0 0 40%;
-            min-height: 120px;
+            position: absolute;
+            inset: 0;
             display: flex;
             align-items: center;
             justify-content: center;
             overflow: hidden;
-            padding: 14px 16px 8px;
+            padding: 0;
             box-sizing: border-box;
-            background: linear-gradient(180deg,#e9dfd0,#f5efe4);
+            background: #f5efe4;
           }
 
           .sv-book-page-image {
@@ -574,7 +574,7 @@ export const ReadsView: React.FC<Props> = ({
             object-fit: contain;
             object-position: center;
             user-select: none;
-            border-radius: 10px;
+            border-radius: 0;
           }
 
           .sv-book-page-text {
@@ -752,12 +752,7 @@ export const ReadsView: React.FC<Props> = ({
               border-radius: 13px;
             }
             .sv-book-sheet { border-radius: 14px; }
-            .sv-book-page-image-wrap {
-              flex-basis: 36%;
-              min-height: 105px;
-              padding: 10px 10px 5px;
-            }
-            .sv-book-page-text {
+             .sv-book-page-text {
               font-size: 16px;
               line-height: 1.72;
               padding: 17px 20px 42px;
