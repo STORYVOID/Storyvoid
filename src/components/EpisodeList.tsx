@@ -12,6 +12,7 @@ interface EpisodeListProps {
   currentPlayingEpisode?: any;
   isPlaying?: boolean;
   userEmail?: string;
+  storyViewCount?: number;
 }
 
 export const EpisodeList: React.FC<EpisodeListProps> = ({
@@ -22,6 +23,7 @@ export const EpisodeList: React.FC<EpisodeListProps> = ({
   onBackToStories,
   currentPlayingEpisode,
   isPlaying,
+  storyViewCount = 0,
 }) => {
   const [isFollowed, setIsFollowed] = useState(false);
   const [followerCount, setFollowerCount] = useState(0);
@@ -242,6 +244,7 @@ export const EpisodeList: React.FC<EpisodeListProps> = ({
             <p className="text-[10px] text-gray-300 line-clamp-2">
               {selectedStory.description || 'An immersive audio series.'}
             </p>
+            <p className="text-[10px] text-gray-400">◉ {storyViewCount.toLocaleString()} listens</p>
           </div>
         </div>
       )}
