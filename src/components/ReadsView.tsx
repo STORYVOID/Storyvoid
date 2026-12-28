@@ -450,7 +450,7 @@ export const ReadsView: React.FC<Props> = ({
           .sv-scroll-content { max-height:calc(100dvh - 120px); overflow-y:auto; overscroll-behavior:contain; padding:14px 2px 34px; scrollbar-width:thin; scrollbar-color:#514657 transparent; }
           .sv-scroll-reader-fullscreen .sv-scroll-content { flex:1; min-height:0; max-height:none; padding-top:10px; }
           .sv-scroll-scene { overflow:hidden; margin:0 auto 24px; max-width:760px; border:1px solid rgba(255,255,255,.08); border-radius:16px; background:#1b1820; scroll-margin-top:12px; }
-          .sv-scroll-scene img { display:block; width:100%; aspect-ratio:16/9; object-fit:cover; background:#28232d; }
+          .sv-scroll-scene img { display:block; width:100%; max-height:460px; aspect-ratio:16/9; object-fit:contain; background:#121015; }
           .sv-scroll-scene-copy { padding:18px 18px 22px; color:#eee6dc; font-family:Georgia,'Times New Roman',serif; font-size:16px; line-height:1.8; white-space:pre-wrap; }
           .sv-scroll-scene-number { margin-bottom:9px; color:#ff9a58; font-family:Arial,sans-serif; font-size:10px; font-weight:800; letter-spacing:1.5px; text-transform:uppercase; }
           .sv-scroll-footer { position:sticky; bottom:0; display:flex; justify-content:center; padding:9px; color:#c9bfce; background:linear-gradient(transparent,#100e13 35%); font-size:10px; }
