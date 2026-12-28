@@ -88,6 +88,7 @@ export const AppTabContent: React.FC<AppTabContentProps> = ({
           series={series}
           onSelectStory={(title) => homeProps.onSelectStory(title)}
           onEpisodeClick={onEpisodeClick}
+          onOpenTab={onTabChange}
           userEmail={userEmail}
         />
       );
