@@ -16,6 +16,7 @@ type Chapter = {
   chapter_number: number;
   title: string;
   coin_price: number;
+  reading_mode: 'comic' | 'scroll';
 };
 
 type Page = {
@@ -74,6 +75,8 @@ export const ReadsView: React.FC<Props> = ({
   const [booksEnabled, setBooksEnabled] = useState(true);
 
   const readerRef = useRef<HTMLElement | null>(null);
+  const scrollStoryRef = useRef<HTMLDivElement | null>(null);
+  const scrollSaveTimerRef = useRef<number | null>(null);
 
   const loadBooks = async () => {
     setLoading(true);
@@ -193,7 +196,7 @@ export const ReadsView: React.FC<Props> = ({
     const [chapterResult, unlockResult, musicResult] = await Promise.all([
       supabase
         .from('book_chapters')
-        .select('id,book_id,chapter_number,title,coin_price')
+        .select('id,book_id,chapter_number,title,coin_price,reading_mode')
         .eq('book_id', book.id)
         .eq('is_published', true)
         .order('chapter_number'),
@@ -304,7 +307,14 @@ export const ReadsView: React.FC<Props> = ({
       (item: any) => item.page_number === savedPage
     );
 
-    setPageIndex(savedIndex >= 0 ? savedIndex : 0);
+    const restoredIndex = savedIndex >= 0 ? savedIndex : 0;
+    setPageIndex(restoredIndex);
+    if (chapter.reading_mode === 'scroll') {
+      window.setTimeout(() => {
+        const savedScene = scrollStoryRef.current?.children[restoredIndex] as HTMLElement | undefined;
+        savedScene?.scrollIntoView({ block: 'start' });
+      }, 80);
+    }
   };
 
   const saveProgress = async (index: number) => {
@@ -325,6 +335,19 @@ export const ReadsView: React.FC<Props> = ({
     if (error) {
       console.error('Reading progress error:', error);
     }
+  };
+
+  const handleScrollStory = (event: React.UIEvent<HTMLDivElement>) => {
+    const container = event.currentTarget;
+    const marker = container.scrollTop + container.clientHeight * 0.35;
+    let activeIndex = 0;
+    Array.from(container.children).forEach((child, index) => {
+      if ((child as HTMLElement).offsetTop <= marker) activeIndex = index;
+    });
+    if (activeIndex === pageIndex) return;
+    setPageIndex(activeIndex);
+    if (scrollSaveTimerRef.current !== null) window.clearTimeout(scrollSaveTimerRef.current);
+    scrollSaveTimerRef.current = window.setTimeout(() => { void saveProgress(activeIndex); }, 650);
   };
 
   const flipPage = (direction: 'next' | 'prev') => {
@@ -415,6 +438,77 @@ export const ReadsView: React.FC<Props> = ({
   }
 
   // READER
+  if (selectedChapter?.reading_mode === 'scroll') {
+    return (
+      <section ref={readerRef} className={`sv-scroll-reader ${isFullscreen ? 'sv-scroll-reader-fullscreen' : ''}`}>
+        <style>{`
+          .sv-scroll-reader { width:100%; max-width:850px; margin:0 auto; color:#fff; }
+          .sv-scroll-reader-fullscreen { position:fixed!important; inset:0; z-index:99999; width:100%; max-width:none; height:100dvh; background:#100e13; padding:10px 12px; box-sizing:border-box; display:flex; flex-direction:column; }
+          .sv-scroll-toolbar { position:sticky; top:0; z-index:10; display:flex; align-items:center; gap:10px; padding:11px 12px; border:1px solid rgba(255,255,255,.1); border-radius:14px; background:#1b1820; }
+          .sv-scroll-toolbar select { min-width:0; max-width:48%; padding:8px; border-radius:9px; color:#eee; background:#292332; font-size:11px; }
+          .sv-scroll-toolbar button { flex-shrink:0; padding:8px 10px; border-radius:9px; color:#eee; background:rgba(255,255,255,.08); font-size:11px; }
+          .sv-scroll-content { max-height:calc(100dvh - 120px); overflow-y:auto; overscroll-behavior:contain; padding:14px 2px 34px; scrollbar-width:thin; scrollbar-color:#514657 transparent; }
+          .sv-scroll-reader-fullscreen .sv-scroll-content { flex:1; min-height:0; max-height:none; padding-top:10px; }
+          .sv-scroll-scene { overflow:hidden; margin:0 auto 24px; max-width:760px; border:1px solid rgba(255,255,255,.08); border-radius:16px; background:#1b1820; scroll-margin-top:12px; }
+          .sv-scroll-scene img { display:block; width:100%; aspect-ratio:16/9; object-fit:cover; background:#28232d; }
+          .sv-scroll-scene-copy { padding:18px 18px 22px; color:#eee6dc; font-family:Georgia,'Times New Roman',serif; font-size:16px; line-height:1.8; white-space:pre-wrap; }
+          .sv-scroll-scene-number { margin-bottom:9px; color:#ff9a58; font-family:Arial,sans-serif; font-size:10px; font-weight:800; letter-spacing:1.5px; text-transform:uppercase; }
+          .sv-scroll-footer { position:sticky; bottom:0; display:flex; justify-content:center; padding:9px; color:#c9bfce; background:linear-gradient(transparent,#100e13 35%); font-size:10px; }
+          @media(max-width:600px) { .sv-scroll-content { max-height:calc(100dvh - 112px); padding:10px 0 26px; } .sv-scroll-scene { margin-bottom:18px; border-radius:13px; } .sv-scroll-scene-copy { padding:15px 15px 19px; font-size:15px; line-height:1.75; } }
+        `}</style>
+        <div className="sv-scroll-toolbar">
+          {isFullscreen ? (
+            <>
+              <select value={selectedMusicId} onChange={e => { const item = music.find(m => m.id === e.target.value); if (item) selectMusic(item); }} aria-label="Choose reading music">
+                <option value="">Choose music</option>
+                {music.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
+              </select>
+              <button onClick={() => changeMusic(-1)} disabled={music.length < 2}>‹</button>
+              <button onClick={() => changeMusic(1)} disabled={music.length < 2}>›</button>
+              <button onClick={() => setRepeatMusic(v => !v)}>{repeatMusic ? '↻' : 'Repeat'}</button>
+              <button onClick={stopMusic}>Stop</button>
+            </>
+          ) : (
+            <>
+              <button onClick={() => { setSelectedChapter(null); setMusicUrl(''); setSelectedMusicId(''); }}>← Chapters</button>
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-xs font-bold text-white">{selectedBook?.title}</div>
+                <div className="mt-1 text-[9px] font-bold tracking-wider text-gray-400">CHAPTER {selectedChapter.chapter_number} · SCROLL STORY</div>
+              </div>
+              {music.length > 0 && <button onClick={() => setShowMusic(v => !v)} aria-label="Reading music">♫</button>}
+              <button onClick={toggleFullscreen} aria-label="Fullscreen">⛶</button>
+            </>
+          )}
+        </div>
+        {!isFullscreen && showMusic && music.length > 0 && (
+          <div className="mt-2 flex items-center gap-2 rounded-xl border border-white/10 bg-[#1b1820] p-3">
+            <select className="min-w-0 flex-1 rounded-lg bg-[#292332] p-2 text-xs text-white" value={selectedMusicId} onChange={e => { const item = music.find(m => m.id === e.target.value); if (item) selectMusic(item); }}>
+              <option value="">Choose music</option>
+              {music.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
+            </select>
+            <button onClick={() => changeMusic(-1)} className="rounded-lg bg-white/10 px-3 py-2">‹</button>
+            <button onClick={() => changeMusic(1)} className="rounded-lg bg-white/10 px-3 py-2">›</button>
+            <button onClick={stopMusic} className="rounded-lg bg-white/10 px-3 py-2">×</button>
+          </div>
+        )}
+        {musicUrl && <audio key={musicUrl} src={musicUrl} autoPlay loop={repeatMusic} className="hidden" />}
+        <div ref={scrollStoryRef} className="sv-scroll-content" onScroll={handleScrollStory}>
+          {pages.map((scene, index) => (
+            <article key={scene.id} className="sv-scroll-scene">
+              {scene.image_url && <img src={scene.image_url} alt={`Scene ${index + 1}`} loading={index > 1 ? 'lazy' : 'eager'} />}
+              <div className="sv-scroll-scene-copy">
+                <div className="sv-scroll-scene-number">Scene {index + 1}</div>
+                {scene.content}
+              </div>
+            </article>
+          ))}
+        </div>
+        <div className="sv-scroll-footer">SCENE {Math.min(pageIndex + 1, pages.length)} OF {pages.length} · KEEP SCROLLING</div>
+        {message && <p className="mt-2 text-center text-xs text-orange-300">{message}</p>}
+      </section>
+    );
+  }
+
   if (selectedChapter) {
     const page = pages[pageIndex];
 
