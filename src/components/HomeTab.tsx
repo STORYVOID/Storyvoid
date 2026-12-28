@@ -17,6 +17,7 @@ interface HomeTabProps {
   onPlayFeatured: () => void;
   filteredStories: any[];
   allStories?: any[];
+  storyViewCounts?: Record<string, number>;
   loadingStories: boolean;
   onRefresh: () => void;
   onSelectStory: (title: string) => void;
@@ -45,6 +46,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
   onPlayFeatured,
   filteredStories,
   allStories = filteredStories,
+  storyViewCounts = {},
   loadingStories,
   onRefresh,
   onSelectStory,
@@ -95,15 +97,15 @@ export const HomeTab: React.FC<HomeTabProps> = ({
 
   const dailyLimitReached = adsWatched >= 5;
 
-  // Until real listening analytics are available, use episode depth as a
-  // transparent discovery proxy rather than inventing play-count data.
+  // Rank story series by verified audio listening views.
   const popularStories = useMemo(() => {
     return [...allStories]
       .sort((a: any, b: any) =>
-        (Number(b.episodesCount) || 0) - (Number(a.episodesCount) || 0)
+        (storyViewCounts[String(b.series_id || '')] || 0) -
+        (storyViewCounts[String(a.series_id || '')] || 0)
       )
-      .slice(0, 6);
-  }, [allStories]);
+      .slice(0, 15);
+  }, [allStories, storyViewCounts]);
 
   const featuredStory = sharedFeaturedTitle
     ? allStories.find(
@@ -130,23 +132,6 @@ export const HomeTab: React.FC<HomeTabProps> = ({
 
   return (
     <div className="space-y-4 pb-20 relative">
-      {/* GENRES */}
-      <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
-        {genres.map((genre) => (
-          <button
-            key={genre}
-            onClick={() => onGenreChange(genre)}
-            className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold border cursor-pointer transition-all ${
-              selectedGenreFilter === genre
-                ? 'bg-[#ff741c] text-white border-[#ff741c]'
-                : 'bg-[#17141d] text-gray-400 border-[#302b39]'
-            }`}
-          >
-            {genre}
-          </button>
-        ))}
-      </div>
-
       {/* SELECTED STORY VIEW */}
       {selectedStory ? (
         <EpisodeList
@@ -160,6 +145,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
           currentPlayingEpisode={currentPlayingEpisode}
           isPlaying={isPlaying}
           userEmail={userEmail}
+          storyViewCount={storyViewCounts[String(selectedStory.series_id || '')] || 0}
         />
       ) : (
         <>
@@ -263,41 +249,6 @@ export const HomeTab: React.FC<HomeTabProps> = ({
             </div>
           )}
 
-          {/* POPULAR STORIES */}
-          {!loadingStories && popularStories.length > 0 && (
-            <section className="space-y-2 pt-1">
-              <div className="flex items-end justify-between">
-                <div>
-                  <p className="text-[9px] font-black tracking-[0.2em] text-[#ff984e] uppercase">Worth exploring</p>
-                  <h2 className="text-sm font-extrabold text-white">Popular Stories</h2>
-                </div>
-                <span className="text-[10px] text-gray-500">TOP SERIES</span>
-              </div>
-              <div className="grid grid-cols-2 gap-2.5">
-                {popularStories.slice(0, 4).map((story: any, index: number) => (
-                  <button
-                    key={story.series_id || story.title}
-                    onClick={() => onSelectStory(story.title)}
-                    className="flex min-w-0 items-center gap-2 rounded-xl border border-[#302b39] bg-gradient-to-r from-[#211b27] to-[#17141d] p-2 text-left hover:border-orange-500/60 transition-colors"
-                  >
-                    <div className="relative h-14 w-12 shrink-0 overflow-hidden rounded-lg bg-[#302838]">
-                      {story.cover_url ? (
-                        <img src={story.cover_url} alt={story.title} className="h-full w-full object-cover" />
-                      ) : (
-                        <div className="flex h-full items-center justify-center">🎧</div>
-                      )}
-                      <span className="absolute bottom-0 left-0 rounded-tr-md bg-[#ff741c] px-1 text-[8px] font-black">{index + 1}</span>
-                    </div>
-                    <div className="min-w-0">
-                      <p className="line-clamp-2 text-[10px] font-bold text-white">{story.title}</p>
-                      <p className="mt-1 text-[9px] text-gray-400">{story.episodesCount} episodes</p>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </section>
-          )}
-
           {/* EARN FREE COINS CARD */}
           <div className="rounded-2xl border border-[#302b39] bg-[#17141d] p-3 space-y-2 shadow-md">
             <div className="flex items-center justify-between gap-2">
@@ -339,6 +290,56 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                 Daily limit completed. Come back tomorrow!
               </p>
             )}
+          </div>
+
+          {/* POPULAR STORIES */}
+          {!loadingStories && popularStories.length > 0 && (
+            <section className="space-y-2 pt-1">
+              <div className="flex items-end justify-between">
+                <div>
+                  <p className="text-[9px] font-black tracking-[0.2em] text-[#ff984e] uppercase">Most listened</p>
+                  <h2 className="text-sm font-extrabold text-white">Popular Stories</h2>
+                </div>
+                <span className="text-[10px] text-gray-500">TOP 15</span>
+              </div>
+              <div className="flex gap-2.5 overflow-x-auto pb-2 scrollbar-none snap-x snap-mandatory">
+                {popularStories.map((story: any, index: number) => (
+                  <button
+                    key={story.series_id || story.title}
+                    onClick={() => onSelectStory(story.title)}
+                    className="relative w-[112px] shrink-0 snap-start overflow-hidden rounded-xl border border-[#302b39] bg-[#17141d] p-2 text-left hover:border-orange-500/60 transition-colors"
+                  >
+                    <div className="relative h-[132px] w-full overflow-hidden rounded-lg bg-[#302838]">
+                      {story.cover_url ? (
+                        <img src={story.cover_url} alt={story.title} className="h-full w-full object-cover" />
+                      ) : (
+                        <div className="flex h-full items-center justify-center text-2xl">🎧</div>
+                      )}
+                      <span className="absolute left-1 top-1 rounded-md bg-[#ff741c] px-1.5 py-0.5 text-[9px] font-black text-white">#{index + 1}</span>
+                    </div>
+                    <p className="mt-1.5 line-clamp-2 text-[10px] font-bold text-white">{story.title}</p>
+                    <p className="mt-1 text-[9px] text-gray-400">◉ {(storyViewCounts[String(story.series_id || '')] || 0).toLocaleString()} listens</p>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* GENRES */}
+          <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
+            {genres.map((genre) => (
+              <button
+                key={genre}
+                onClick={() => onGenreChange(genre)}
+                className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold border cursor-pointer transition-all ${
+                  selectedGenreFilter === genre
+                    ? 'bg-[#ff741c] text-white border-[#ff741c]'
+                    : 'bg-[#17141d] text-gray-400 border-[#302b39]'
+                }`}
+              >
+                {genre}
+              </button>
+            ))}
           </div>
 
           {/* STORY COLLECTION */}
