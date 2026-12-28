@@ -339,14 +339,15 @@ export const ReadsView: React.FC<Props> = ({
 
   const handleScrollStory = (event: React.UIEvent<HTMLDivElement>) => {
     const container = event.currentTarget;
-    const marker = container.scrollTop + container.clientHeight * 0.35;
+    const containerTop = container.getBoundingClientRect().top;
+    const marker = container.clientHeight * 0.35;
     let activeIndex = 0;
     Array.from(container.children).forEach((child, index) => {
-      if ((child as HTMLElement).offsetTop <= marker) activeIndex = index;
+      if ((child as HTMLElement).getBoundingClientRect().top - containerTop <= marker) activeIndex = index;
     });
+    if (scrollSaveTimerRef.current !== null) window.clearTimeout(scrollSaveTimerRef.current);
     if (activeIndex === pageIndex) return;
     setPageIndex(activeIndex);
-    if (scrollSaveTimerRef.current !== null) window.clearTimeout(scrollSaveTimerRef.current);
     scrollSaveTimerRef.current = window.setTimeout(() => { void saveProgress(activeIndex); }, 650);
   };
 
