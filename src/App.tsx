@@ -656,9 +656,10 @@ export default function App() {
           homeProps={homeProps}
           stories={stories}
           series={series}
-          onEpisodeClick={(ep: any) =>
-            handleEpisodeAction(ep, [ep])
+          onEpisodeClick={(ep: any, playlist: any[]) =>
+            handleEpisodeAction(ep, playlist)
           }
+          onTabChange={setActiveTab}
           userEmail={userEmail}
           userId={currentUserId}
           coins={coins}
