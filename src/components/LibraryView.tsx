@@ -24,6 +24,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const [loadingSearchCatalogs, setLoadingSearchCatalogs] = useState(false);
   const [followedSeriesIds, setFollowedSeriesIds] = useState<string[]>([]);
   const [historyEpisodes, setHistoryEpisodes] = useState<any[]>([]);
+  const [videoHistory, setVideoHistory] = useState<any[]>([]);
+  const [readHistory, setReadHistory] = useState<any[]>([]);
+  const [loadingMediaHistory, setLoadingMediaHistory] = useState(false);
   const [loadingFollows, setLoadingFollows] = useState(true);
   const [followError, setFollowError] = useState('');
 
@@ -166,29 +169,61 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     followedSeriesIds.includes(story.series_id)
   );
 
-  // LOAD HISTORY USING THE SAME EMAIL KEY AS APP.TSX
+  // LOAD AUDIO, VIDEO AND READ HISTORY
   useEffect(() => {
-    setHistoryEpisodes([]);
-
-    try {
-      const normalizedEmail = (userEmail || 'guest')
-        .trim()
-        .toLowerCase();
-
-      const userKey = `storyvoid_history_${normalizedEmail}`;
-      const savedHistory = localStorage.getItem(userKey);
-
-      if (savedHistory) {
-        const parsedHistory = JSON.parse(savedHistory);
-
-        if (Array.isArray(parsedHistory)) {
-          setHistoryEpisodes(parsedHistory);
-        }
-      }
-    } catch (err) {
-      console.error('Error loading library history:', err);
+    let active = true;
+    const loadAllHistory = async () => {
       setHistoryEpisodes([]);
-    }
+      setVideoHistory([]);
+      setReadHistory([]);
+      setLoadingMediaHistory(true);
+      try {
+        const normalizedEmail = (userEmail || 'guest').trim().toLowerCase();
+        const audioSaved = localStorage.getItem(`storyvoid_history_${normalizedEmail}`);
+        const videoSaved = localStorage.getItem(`storyvoid_video_history_${normalizedEmail}`);
+        const audioItems = audioSaved ? JSON.parse(audioSaved) : [];
+        const videoItems = videoSaved ? JSON.parse(videoSaved) : [];
+        if (active) {
+          setHistoryEpisodes(Array.isArray(audioItems) ? audioItems : []);
+          setVideoHistory(Array.isArray(videoItems) ? videoItems : []);
+        }
+
+        const { data: authData } = await supabase.auth.getUser();
+        const userId = authData.user?.id;
+        if (userId) {
+          const { data: progress, error } = await supabase
+            .from('book_reading_progress')
+            .select('book_id,chapter_id,page_number,updated_at')
+            .eq('user_id', userId)
+            .order('updated_at', { ascending: false });
+          if (error) throw error;
+          const rows = progress || [];
+          if (rows.length) {
+            const bookIds = [...new Set(rows.map((item: any) => item.book_id))];
+            const chapterIds = [...new Set(rows.map((item: any) => item.chapter_id))];
+            const [bookResult, chapterResult] = await Promise.all([
+              supabase.from('books').select('id,title,cover_url').in('id', bookIds),
+              supabase.from('book_chapters').select('id,title,chapter_number').in('id', chapterIds),
+            ]);
+            if (bookResult.error) throw bookResult.error;
+            if (chapterResult.error) throw chapterResult.error;
+            const bookMap = new Map((bookResult.data || []).map((item: any) => [item.id, item]));
+            const chapterMap = new Map((chapterResult.data || []).map((item: any) => [item.id, item]));
+            if (active) setReadHistory(rows.map((item: any) => ({
+              ...item,
+              book: bookMap.get(item.book_id),
+              chapter: chapterMap.get(item.chapter_id),
+            })).filter((item: any) => item.book && item.chapter));
+          }
+        }
+      } catch (err) {
+        console.error('Error loading library media history:', err);
+      } finally {
+        if (active) setLoadingMediaHistory(false);
+      }
+    };
+    void loadAllHistory();
+    return () => { active = false; };
   }, [userEmail]);
 
   return (
@@ -347,41 +382,56 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           </div>
         )
       ) : (
-        historyEpisodes.length === 0 ? (
+        loadingMediaHistory ? (
+          <p className="py-8 text-center text-xs text-gray-400">Loading your history...</p>
+        ) : historyEpisodes.length === 0 && videoHistory.length === 0 && readHistory.length === 0 ? (
           <div className="text-center py-12 space-y-2">
-            <p className="text-2xl">🎧</p>
-            <p className="text-xs text-gray-400">
-              No listening history found.
-            </p>
-            <p className="text-[10px] text-gray-500">
-              Play an episode to see it here!
-            </p>
+            <p className="text-2xl">🕒</p>
+            <p className="text-xs text-gray-400">No listening, watching or reading history yet.</p>
+            <p className="text-[10px] text-gray-500">Play a story, watch a video or read a book to see it here.</p>
           </div>
         ) : (
-          <div className="space-y-2">
-            {historyEpisodes.map((ep: any, idx: number) => (
-              <div
-                key={ep.id || idx}
-                className="p-3 rounded-xl border border-gray-800 bg-[#16131c] flex justify-between items-center w-full shadow-md"
-              >
-                <div className="space-y-0.5 pr-2 flex-1 min-w-0">
-                  <h4 className="text-xs font-bold text-white truncate">
-                    {ep.episode_title || ep.title}
-                  </h4>
-
-                  <p className="text-[10px] text-gray-400 truncate">
-                    {ep.title}
-                  </p>
-                </div>
-
-                <button
-                  onClick={() => onEpisodeClick(ep, [ep])}
-                  className="text-[11px] font-bold px-3.5 py-1.5 rounded-xl bg-[#ff741c] hover:bg-orange-600 text-white transition-all cursor-pointer shrink-0"
-                >
-                  ▶ Play
-                </button>
-              </div>
-            ))}
+          <div className="space-y-5">
+            {historyEpisodes.length > 0 && (
+              <section className="space-y-2">
+                <h3 className="text-xs font-extrabold text-white">🎧 Audio History ({historyEpisodes.length})</h3>
+                {historyEpisodes.map((ep: any, idx: number) => (
+                  <div key={ep.id || idx} className="p-3 rounded-xl border border-gray-800 bg-[#16131c] flex justify-between items-center w-full shadow-md">
+                    <div className="space-y-0.5 pr-2 flex-1 min-w-0">
+                      <h4 className="text-xs font-bold text-white truncate">{ep.episode_title || ep.title}</h4>
+                      <p className="text-[10px] text-gray-400 truncate">{ep.title}</p>
+                    </div>
+                    <button onClick={() => onEpisodeClick(ep, [ep])} className="text-[11px] font-bold px-3.5 py-1.5 rounded-xl bg-[#ff741c] text-white shrink-0">▶ Play</button>
+                  </div>
+                ))}
+              </section>
+            )}
+            {videoHistory.length > 0 && (
+              <section className="space-y-2">
+                <h3 className="text-xs font-extrabold text-white">🎬 Video History ({videoHistory.length})</h3>
+                {videoHistory.map((item: any, idx: number) => (
+                  <button key={item.episode?.id || idx} onClick={() => onOpenTab('video')}
+                    className="flex w-full items-center gap-3 rounded-xl border border-gray-800 bg-[#16131c] p-2.5 text-left">
+                    {item.episode?.thumbnail_url || item.series?.poster_url ? <img src={item.episode?.thumbnail_url || item.series?.poster_url} alt="" className="h-12 w-16 rounded-lg object-cover"/> : <div className="flex h-12 w-16 items-center justify-center rounded-lg bg-[#211c27]">▶</div>}
+                    <span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold text-white">{item.episode?.title || 'Video episode'}</span><span className="block truncate text-[10px] text-gray-400">{item.series?.title || 'Video series'} · Resume at {Math.floor((item.currentTime || 0) / 60)}:{String(Math.floor((item.currentTime || 0) % 60)).padStart(2, '0')}</span></span>
+                    <span className="text-[10px] font-bold text-orange-400">Open →</span>
+                  </button>
+                ))}
+              </section>
+            )}
+            {readHistory.length > 0 && (
+              <section className="space-y-2">
+                <h3 className="text-xs font-extrabold text-white">📖 Reading History ({readHistory.length})</h3>
+                {readHistory.map((item: any) => (
+                  <button key={item.book_id} onClick={() => onOpenTab('reads')}
+                    className="flex w-full items-center gap-3 rounded-xl border border-gray-800 bg-[#16131c] p-2.5 text-left">
+                    {item.book.cover_url ? <img src={item.book.cover_url} alt="" className="h-14 w-11 rounded-lg object-cover"/> : <div className="flex h-14 w-11 items-center justify-center rounded-lg bg-[#211c27]">📖</div>}
+                    <span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold text-white">{item.book.title}</span><span className="block truncate text-[10px] text-gray-400">Chapter {item.chapter.chapter_number}: {item.chapter.title}</span><span className="block text-[10px] text-orange-400">Page {item.page_number}</span></span>
+                    <span className="text-[10px] font-bold text-orange-400">Open →</span>
+                  </button>
+                ))}
+              </section>
+            )}
           </div>
         )
       )}
