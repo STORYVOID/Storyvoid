@@ -731,7 +731,13 @@ export default function App() {
           audioLastPositionRef.current = audioRef.current?.currentTime ?? null;
         }}
         onPlay={() => {
-          audioLastPositionRef.current = audioRef.current?.currentTime ?? 0;
+          const position = audioRef.current?.currentTime ?? 0;
+          // Replaying a completed track starts a fresh listening session.
+          if (position <= 0.5 && audioViewCountedRef.current) {
+            audioListenedSecondsRef.current = 0;
+            audioViewCountedRef.current = false;
+          }
+          audioLastPositionRef.current = position;
           setIsPlaying(true);
         }}
         onPause={() => {
