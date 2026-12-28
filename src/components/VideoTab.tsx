@@ -336,9 +336,6 @@ export const VideoTab: React.FC<{ userEmail?: string }> = ({ userEmail = 'guest'
   const filteredSeries = selectedGenre === 'All'
     ? seriesList
     : seriesList.filter(item => item.genre === selectedGenre);
-  const recentlyAdded = [...seriesList].sort((a, b) =>
-    new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime()
-  ).slice(0, 6);
   const popularSeries = [...seriesList].sort((a, b) =>
     (episodeCounts[b.id] || 0) - (episodeCounts[a.id] || 0)
   ).slice(0, 4);
@@ -665,22 +662,6 @@ export const VideoTab: React.FC<{ userEmail?: string }> = ({ userEmail = 'guest'
                 <span className="mt-3 inline-flex rounded-lg bg-[#ff741c] px-4 py-2 text-xs font-bold text-white">▶ Watch Now</span>
               </div>
             </button>
-          )}
-
-          {/* RECENTLY ADDED */}
-          {recentlyAdded.length > 0 && (
-            <section className="space-y-2">
-              <h3 className="text-xs font-black tracking-wide text-gray-200">RECENTLY ADDED</h3>
-              <div className="flex gap-3 overflow-x-auto pb-2">
-                {recentlyAdded.map(series => (
-                  <button key={series.id} onClick={() => openSeries(series)} className="w-32 shrink-0 text-left">
-                    {series.poster_url ? <img src={series.poster_url} alt={series.title} className="h-44 w-32 rounded-xl object-cover" /> : <div className="flex h-44 w-32 items-center justify-center rounded-xl bg-[#25202c] text-3xl">🎬</div>}
-                    <span className="mt-1 inline-block rounded bg-[#542b20] px-1.5 py-0.5 text-[8px] font-black text-[#ffbb83]">NEW</span>
-                    <p className="mt-1 truncate text-[10px] font-bold text-white">{series.title}</p>
-                  </button>
-                ))}
-              </div>
-            </section>
           )}
 
           {/* POPULAR VIDEOS: ranked by published episode count until view analytics exist */}
