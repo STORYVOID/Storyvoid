@@ -64,7 +64,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     !normalizedSearch || values.some(value =>
       String(value || '').toLowerCase().includes(normalizedSearch)
     );
-  const matchingStories = followedSeriesList.filter((item: any) =>
+  const matchingStories = series.filter((item: any) =>
     matchesSearch(item.title, item.genre, item.description)
   );
   const matchingVideos = videoSeries.filter((item: any) =>
@@ -231,7 +231,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                       </button>
                     ))}
                   </div>
-                ) : <p className="text-[10px] text-gray-500">No matching followed stories.</p>}
+                ) : <p className="text-[10px] text-gray-500">No matching stories.</p>}
               </section>
               <section className="space-y-2">
                 <h3 className="text-xs font-extrabold text-white">Videos ({matchingVideos.length})</h3>
@@ -265,6 +265,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           )}
         </div>
       ) : (
+      <>
       <div className="flex gap-2 border-b border-gray-800 pb-2">
         <button
           onClick={() => setActiveSubTab('following')}
@@ -384,6 +385,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
           </div>
         )
       )}
+      </>
       )}
     </div>
   );
