@@ -52,7 +52,8 @@ export const VideoTab: React.FC<{ userEmail?: string }> = ({ userEmail = 'guest'
   const [videoUrl, setVideoUrl] = useState('');
   const [savedTime, setSavedTime] = useState(0);
   const [selectedGenre, setSelectedGenre] = useState('All');
-  const [episodeCounts, setEpisodeCounts] = useState<Record<string, number>>({});
+  const [viewCounts, setViewCounts] = useState<Record<string, number>>({});
+  const countedPlaybackRef = useRef<string>('');
   const [followedVideoSeriesIds, setFollowedVideoSeriesIds] = useState<string[]>([]);
 
   const followsKey = `storyvoid_video_follows_${userEmail.trim().toLowerCase() || 'guest'}`;
@@ -111,16 +112,10 @@ export const VideoTab: React.FC<{ userEmail?: string }> = ({ userEmail = 'guest'
       const publishedSeries = data || [];
       setSeriesList(publishedSeries);
 
-      // Episode-count ranking is a temporary catalog signal, not real view analytics.
-      const counts = await Promise.all(publishedSeries.map(async (series: VideoSeries) => {
-        const { count } = await supabase
-          .from('video_episodes')
-          .select('*', { count: 'exact', head: true })
-          .eq('series_id', series.id)
-          .eq('is_published', true);
-        return [series.id, count || 0] as const;
-      }));
-      setEpisodeCounts(Object.fromEntries(counts));
+      const { data: viewRows, error: viewsError } = await supabase.rpc('get_video_series_view_counts');
+      if (viewsError) throw viewsError;
+      const counts = Object.fromEntries((viewRows || []).map((row: { series_id: string; view_count: number | string }) => [row.series_id, Number(row.view_count) || 0]));
+      setViewCounts(counts);
     } catch (err) {
       console.error('Video loading error:', err);
       setError('Videos load nahi ho paaye. Dobara try karein.');
@@ -262,6 +257,32 @@ export const VideoTab: React.FC<{ userEmail?: string }> = ({ userEmail = 'guest'
     await fetchEpisodes(series);
   };
 
+  const recordSeriesView = async (seriesId: string) => {
+    if (!seriesId || countedPlaybackRef.current === seriesId) return;
+    countedPlaybackRef.current = seriesId;
+    try {
+      const storageKey = 'storyvoid_video_viewer_key';
+      let viewerKey = localStorage.getItem(storageKey);
+      if (!viewerKey) {
+        viewerKey = typeof crypto !== 'undefined' && 'randomUUID' in crypto
+          ? crypto.randomUUID()
+          : `viewer-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        localStorage.setItem(storageKey, viewerKey);
+      }
+      const { data, error } = await supabase.rpc('record_video_series_view', {
+        p_series_id: seriesId,
+        p_viewer_key: viewerKey
+      });
+      if (error) throw error;
+      if (typeof data === 'number') {
+        setViewCounts(previous => ({ ...previous, [seriesId]: data }));
+      }
+    } catch (err) {
+      countedPlaybackRef.current = '';
+      console.error('Video view tracking error:', err);
+    }
+  };
+
   const playEpisode = (
     episode: VideoEpisode,
     resumeTime = 0
@@ -350,7 +371,7 @@ export const VideoTab: React.FC<{ userEmail?: string }> = ({ userEmail = 'guest'
     : seriesList.filter(item => item.genre === selectedGenre);
   const featuredVideo = seriesList.find(series => series.id === featuredSeriesId) || null;
   const popularSeries = [...seriesList].sort((a, b) =>
-    (episodeCounts[b.id] || 0) - (episodeCounts[a.id] || 0)
+    (viewCounts[b.id] || 0) - (viewCounts[a.id] || 0)
   ).slice(0, 15);
   const currentIndex = episodes.findIndex(
     item => item.id === currentEpisode?.id
@@ -409,6 +430,9 @@ export const VideoTab: React.FC<{ userEmail?: string }> = ({ userEmail = 'guest'
                   video.currentTime = savedTime;
                   setSavedTime(0);
                 }
+              }}
+              onPlay={() => {
+                if (selectedSeries) void recordSeriesView(selectedSeries.id);
               }}
               onTimeUpdate={event => {
                 if (!selectedSeries) return;
@@ -693,12 +717,12 @@ export const VideoTab: React.FC<{ userEmail?: string }> = ({ userEmail = 'guest'
             </button>
           )}
 
-          {/* POPULAR VIDEOS: ranked by published episode count until view analytics exist */}
+          {/* POPULAR VIDEOS: ranked by recorded real playback starts */}
           {popularSeries.length > 0 && (
             <section className="space-y-2">
               <div className="flex items-center justify-between">
                 <h3 className="text-xs font-black tracking-wide text-gray-200">POPULAR VIDEOS</h3>
-                <span className="text-[9px] text-gray-500">Series with more episodes</span>
+                <span className="text-[9px] text-gray-500">Top 15 · by views</span>
               </div>
               <div className="flex gap-3 overflow-x-auto pb-1 snap-x snap-mandatory">
                 {popularSeries.map((series, index) => (
@@ -708,7 +732,7 @@ export const VideoTab: React.FC<{ userEmail?: string }> = ({ userEmail = 'guest'
                       <span className="absolute left-1 top-1 rounded bg-black/75 px-1.5 py-1 text-[8px] font-black text-orange-300">#{index + 1}</span>
                     </div>
                     <p className="mt-1.5 truncate text-[11px] font-bold text-white">{series.title}</p>
-                    <p className="mt-0.5 text-[8px] text-gray-400">{episodeCounts[series.id] || 0} episodes</p>
+                    <p className="mt-0.5 text-[8px] text-gray-400">{viewCounts[series.id] || 0} views</p>
                   </button>
                 ))}
               </div>
