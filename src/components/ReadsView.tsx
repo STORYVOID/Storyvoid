@@ -320,6 +320,39 @@ export const ReadsView: React.FC<Props> = ({
 
     const restoredIndex = savedIndex >= 0 ? savedIndex : 0;
     setPageIndex(restoredIndex);
+
+    // Opening a chapter itself records the book in the latest-10 reading history.
+    const { error: initialProgressError } = await supabase
+      .from('book_reading_progress')
+      .upsert({
+        user_id: userId,
+        book_id: chapter.book_id,
+        chapter_id: chapter.id,
+        page_number: data[restoredIndex]?.page_number || 1,
+        updated_at: new Date().toISOString()
+      }, { onConflict: 'user_id,book_id' });
+
+    if (initialProgressError) {
+      console.error('Initial reading history save error:', initialProgressError);
+    } else {
+      const { data: recentBooks, error: recentBooksError } = await supabase
+        .from('book_reading_progress')
+        .select('book_id')
+        .eq('user_id', userId)
+        .order('updated_at', { ascending: false });
+      if (!recentBooksError) {
+        const keepIds = (recentBooks || []).slice(0, 10).map((item: any) => item.book_id);
+        if (keepIds.length) {
+          const { error: cleanupError } = await supabase
+            .from('book_reading_progress')
+            .delete()
+            .eq('user_id', userId)
+            .not('book_id', 'in', `(${keepIds.join(',')})`);
+          if (cleanupError) console.error('Old reading history cleanup error:', cleanupError);
+        }
+      }
+    }
+
     if (chapter.reading_mode === 'scroll') {
       window.setTimeout(() => {
         const savedScene = scrollStoryRef.current?.children[restoredIndex] as HTMLElement | undefined;
