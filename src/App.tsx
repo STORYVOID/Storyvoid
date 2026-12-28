@@ -59,6 +59,10 @@ export default function App() {
   const [unlockedEpisodes, setUnlockedEpisodes] = useState<Record<string, boolean>>({});
 
   const audioRef = useRef<HTMLAudioElement>(null);
+  const audioLastPositionRef = useRef<number | null>(null);
+  const audioListenedSecondsRef = useRef(0);
+  const audioViewCountedRef = useRef(false);
+  const [storyViewCounts, setStoryViewCounts] = useState<Record<string, number>>({});
   const { stories, loadingStories, fetchStories, series } = useStories();
 
   const genres = [
@@ -328,11 +332,84 @@ export default function App() {
     }
   };
 
+  const loadStoryViewCounts = async () => {
+    try {
+      const { data, error } = await supabase.rpc('get_story_series_view_counts');
+      if (error) throw error;
+      const counts = Object.fromEntries(
+        (data || []).map((row: { series_id: string; view_count: number | string }) => [
+          String(row.series_id),
+          Number(row.view_count) || 0,
+        ])
+      );
+      setStoryViewCounts(counts);
+    } catch (error) {
+      console.error('Story listening counts loading error:', error);
+    }
+  };
+
+  const recordStorySeriesView = async (seriesId: string) => {
+    if (!seriesId) return;
+    try {
+      const storageKey = 'storyvoid_story_viewer_key';
+      let viewerKey = localStorage.getItem(storageKey);
+      if (!viewerKey) {
+        viewerKey = typeof crypto !== 'undefined' && 'randomUUID' in crypto
+          ? crypto.randomUUID()
+          : `viewer-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        localStorage.setItem(storageKey, viewerKey);
+      }
+      const { data, error } = await supabase.rpc('record_story_series_view', {
+        p_series_id: seriesId,
+        p_viewer_key: viewerKey,
+      });
+      if (error) throw error;
+      if (data !== null && data !== undefined) {
+        setStoryViewCounts(previous => ({
+          ...previous,
+          [seriesId]: Number(data) || (previous[seriesId] || 0),
+        }));
+      }
+    } catch (error) {
+      console.error('Story listening view tracking error:', error);
+    }
+  };
+
+  const handleStoryAudioTimeUpdate = () => {
+    const audio = audioRef.current;
+    if (!audio || audio.paused || audio.seeking || audioViewCountedRef.current) return;
+
+    const currentPosition = audio.currentTime;
+    const previousPosition = audioLastPositionRef.current;
+    audioLastPositionRef.current = currentPosition;
+
+    if (previousPosition === null) return;
+    const elapsed = currentPosition - previousPosition;
+
+    // Ignore seeks and large buffering jumps; only accumulate normal playback progress.
+    if (elapsed > 0 && elapsed <= 3) {
+      audioListenedSecondsRef.current += elapsed;
+    }
+
+    if (audioListenedSecondsRef.current >= 10) {
+      audioViewCountedRef.current = true;
+      const episode = currentPlayingEpisode;
+      const story = series.find((item: any) =>
+        item.series_id && String(item.series_id) === String(episode?.series_id)
+      ) || series.find((item: any) =>
+        item.episodes?.some((entry: any) => String(entry.id) === String(episode?.id))
+      );
+      const seriesId = episode?.series_id || story?.series_id;
+      if (seriesId) void recordStorySeriesView(String(seriesId));
+    }
+  };
+
   // AUTH INITIALIZATION
   useEffect(() => {
     const timer = setTimeout(() => setShowSplash(false), 2500);
 
     fetchStories();
+    loadStoryViewCounts();
 
     const { data: authListener } = supabase.auth.onAuthStateChange(
       (_, session) => {
@@ -443,6 +520,9 @@ export default function App() {
   const playAudio = (episode: any) => {
     if (!episode?.audio_url) return;
 
+    audioLastPositionRef.current = 0;
+    audioListenedSecondsRef.current = 0;
+    audioViewCountedRef.current = false;
     setCurrentPlayingEpisode(episode);
     setIsPlaying(true);
 
@@ -606,6 +686,7 @@ export default function App() {
     isClaimingReward,
 
     allStories: series,
+    storyViewCounts,
 
     filteredStories:
       selectedGenreFilter === 'All'
@@ -645,8 +726,18 @@ export default function App() {
             setIsPlaying(false);
           }
         }}
-        onPlay={() => setIsPlaying(true)}
-        onPause={() => setIsPlaying(false)}
+        onTimeUpdate={handleStoryAudioTimeUpdate}
+        onSeeking={() => {
+          audioLastPositionRef.current = audioRef.current?.currentTime ?? null;
+        }}
+        onPlay={() => {
+          audioLastPositionRef.current = audioRef.current?.currentTime ?? 0;
+          setIsPlaying(true);
+        }}
+        onPause={() => {
+          audioLastPositionRef.current = null;
+          setIsPlaying(false);
+        }}
       />
 
       <main className="px-3 pt-3">
