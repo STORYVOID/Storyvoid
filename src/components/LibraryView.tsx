@@ -23,6 +23,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const [books, setBooks] = useState<any[]>([]);
   const [loadingSearchCatalogs, setLoadingSearchCatalogs] = useState(false);
   const [followedSeriesIds, setFollowedSeriesIds] = useState<string[]>([]);
+  const [followedVideoSeriesIds, setFollowedVideoSeriesIds] = useState<string[]>([]);
   const [historyEpisodes, setHistoryEpisodes] = useState<any[]>([]);
   const [videoHistory, setVideoHistory] = useState<any[]>([]);
   const [readHistory, setReadHistory] = useState<any[]>([]);
@@ -76,6 +77,19 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const matchingReads = books.filter((item: any) =>
     matchesSearch(item.title, item.genre, item.description)
   );
+
+  // LOAD FOLLOWED VIDEO SERIES FROM THE SAME USER'S LOCAL LIBRARY
+  useEffect(() => {
+    try {
+      const key = `storyvoid_video_follows_${(userEmail || 'guest').trim().toLowerCase()}`;
+      const saved = localStorage.getItem(key);
+      const parsed = saved ? JSON.parse(saved) : [];
+      setFollowedVideoSeriesIds(Array.isArray(parsed) ? parsed : []);
+    } catch (error) {
+      console.error('Library video follows loading error:', error);
+      setFollowedVideoSeriesIds([]);
+    }
+  }, [userEmail]);
 
   // LOAD FOLLOWED STORIES
   useEffect(() => {
@@ -167,6 +181,9 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
   const followedSeriesList = series.filter((story: any) =>
     followedSeriesIds.includes(story.series_id)
+  );
+  const followedVideoSeriesList = videoSeries.filter((item: any) =>
+    followedVideoSeriesIds.includes(item.id)
   );
 
   // LOAD AUDIO, VIDEO AND READ HISTORY
@@ -342,7 +359,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               Try again
             </button>
           </div>
-        ) : followedSeriesList.length === 0 ? (
+        ) : followedSeriesList.length === 0 && followedVideoSeriesList.length === 0 ? (
           <div className="text-center py-12 space-y-2">
             <p className="text-2xl">🤍</p>
             <p className="text-xs text-gray-400">
@@ -353,7 +370,11 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-5">
+            {followedSeriesList.length > 0 && (
+              <section className="space-y-2">
+                <h3 className="text-xs font-extrabold text-white">🎧 Audio Stories ({followedSeriesList.length})</h3>
+                <div className="grid grid-cols-2 gap-3">
             {followedSeriesList.map((story: any) => (
               <button
                 key={story.series_id}
@@ -379,6 +400,24 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 </p>
               </button>
             ))}
+                </div>
+              </section>
+            )}
+            {followedVideoSeriesList.length > 0 && (
+              <section className="space-y-2">
+                <h3 className="text-xs font-extrabold text-white">🎬 Video Series ({followedVideoSeriesList.length})</h3>
+                <div className="grid grid-cols-2 gap-3">
+                  {followedVideoSeriesList.map((item: any) => (
+                    <button key={item.id} onClick={() => onOpenTab('video')}
+                      className="rounded-xl border border-gray-800 bg-[#16131c] p-2.5 text-left overflow-hidden cursor-pointer hover:border-orange-500 transition-all shadow-md">
+                      {item.poster_url ? <img src={item.poster_url} alt={item.title} className="w-full h-32 rounded-lg object-cover border border-gray-800"/> : <div className="w-full h-32 rounded-lg bg-[#211c27] flex items-center justify-center">🎬</div>}
+                      <span className="inline-block mt-2 bg-orange-950 text-orange-300 px-2 py-0.5 rounded text-[9px] font-bold">{item.genre || 'Video'}</span>
+                      <h3 className="font-bold text-xs mt-1 truncate text-white">{item.title}</h3>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
           </div>
         )
       ) : (
