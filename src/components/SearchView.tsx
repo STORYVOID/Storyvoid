@@ -14,7 +14,6 @@ interface SearchViewProps {
 export const SearchView: React.FC<SearchViewProps> = ({
   stories,
   series = [],
-  onEpisodeClick,
   onSelectStory,
   onOpenTab,
 }) => {
@@ -85,9 +84,6 @@ export const SearchView: React.FC<SearchViewProps> = ({
   const storyResults = audioSeries.filter(item =>
     matches(item.title, item.genre, item.description)
   );
-  const episodeResults = stories.filter(item =>
-    matches(item.episode_title, item.name, item.episode_name, item.title, item.description)
-  );
   const videoResults = videoSeries.filter(item =>
     matches(item.title, item.genre, item.description)
   );
@@ -95,7 +91,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
     matches(item.title, item.genre, item.description)
   );
 
-  const totalResults = category === 'Audio' ? storyResults.length + episodeResults.length : category === 'Video' ? videoResults.length : readResults.length;
+  const totalResults = category === 'Audio' ? storyResults.length : category === 'Video' ? videoResults.length : readResults.length;
 
   const imageClass = 'h-24 w-full rounded-lg border border-white/10 bg-[#211c27] object-cover';
   const cardClass = 'min-w-0 rounded-xl border border-white/10 bg-[#17141d] p-2.5 text-left transition hover:border-orange-500/60';
@@ -154,28 +150,6 @@ export const SearchView: React.FC<SearchViewProps> = ({
                 <p className="mt-1 truncate text-[9px] text-gray-400">{item.genre || 'Story'} · {item.episodesCount || item.episodes?.length || 0} eps</p>
               </button>
             ))}
-          </div>
-        </section>
-      )}
-
-      {category === 'Audio' && episodeResults.length > 0 && (
-        <section className="space-y-2.5">
-          <div className="flex items-center justify-between"><h3 className="text-sm font-extrabold text-white">Episodes</h3><span className="text-[10px] text-gray-500">{episodeResults.length} found</span></div>
-          <div className="space-y-2">
-            {episodeResults.map((episode, index) => {
-              const parent = audioSeries.find(item =>
-                item.episodes?.some((entry: any) => entry.id === episode.id)
-              );
-              const playlist = parent?.episodes || [episode];
-              return (
-                <button key={episode.id || index} type="button" onClick={() => onEpisodeClick(episode, playlist)}
-                  className="flex w-full items-center gap-3 rounded-xl border border-white/10 bg-[#17141d] p-2.5 text-left hover:border-orange-500/50">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-orange-500/10 text-lg">♫</div>
-                  <span className="min-w-0 flex-1"><span className="block truncate text-xs font-bold text-white">{episode.episode_title || episode.name || episode.episode_name || episode.title || 'Episode'}</span><span className="mt-1 block truncate text-[10px] text-gray-400">{parent?.title || episode.title || 'Audio Story'}</span></span>
-                  <span className="text-xs text-orange-400">▶</span>
-                </button>
-              );
-            })}
           </div>
         </section>
       )}
