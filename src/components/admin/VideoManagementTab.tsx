@@ -58,6 +58,8 @@ export const VideoManagementTab: React.FC<VideoManagementTabProps> = ({ onBack }
   const [featuredEnabled, setFeaturedEnabled] = useState(true);
   const [promoTitle, setPromoTitle] = useState('');
   const [promoMediaUrl, setPromoMediaUrl] = useState('');
+  const [promoMediaFile, setPromoMediaFile] = useState<File | null>(null);
+  const promoMediaInputRef = useRef<HTMLInputElement>(null);
   const [promoLink, setPromoLink] = useState('');
   const [promoEnabled, setPromoEnabled] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -561,11 +563,24 @@ export const VideoManagementTab: React.FC<VideoManagementTabProps> = ({ onBack }
   const saveVideoHomeSettings = async () => {
     setSaving(true);
     try {
+      let finalPromoMediaUrl = promoMediaUrl.trim();
+      if (promoMediaFile) {
+        const safeName = promoMediaFile.name.replace(/[^a-zA-Z0-9.-]/g, '-');
+        const storagePath = 'video-promos/' + Date.now() + '-' + safeName;
+        const isImage = promoMediaFile.type.startsWith('image/');
+        const bucket = isImage ? 'Episode' : 'storyvoid-videos';
+        if (!isImage && !promoMediaFile.type.startsWith('video/')) throw new Error('Image ya video file select karo.');
+        const { error: uploadError } = await supabase.storage.from(bucket).upload(storagePath, promoMediaFile, { contentType: promoMediaFile.type, upsert: false });
+        if (uploadError) throw uploadError;
+        const { data } = supabase.storage.from(bucket).getPublicUrl(storagePath);
+        finalPromoMediaUrl = data.publicUrl;
+      }
+      if (promoEnabled && !finalPromoMediaUrl) throw new Error('Promo ad ke liye image/video upload karo ya URL paste karo.');
       const { error } = await supabase.from('video_settings').update({
         featured_series_id: featuredSeriesId || null,
         featured_enabled: featuredEnabled,
         promo_title: promoTitle.trim(),
-        promo_media_url: promoMediaUrl.trim(),
+        promo_media_url: finalPromoMediaUrl,
         promo_link: promoLink.trim(),
         promo_enabled: promoEnabled,
         updated_at: new Date().toISOString()
@@ -670,7 +685,13 @@ export const VideoManagementTab: React.FC<VideoManagementTabProps> = ({ onBack }
             <input type="checkbox" checked={promoEnabled} onChange={e => setPromoEnabled(e.target.checked)} className="accent-orange-500" />
           </label>
           <input value={promoTitle} onChange={e => setPromoTitle(e.target.value)} placeholder="Ad title" className={inputClass} />
-          <input value={promoMediaUrl} onChange={e => setPromoMediaUrl(e.target.value)} placeholder="Image or video URL (MP4/WebM)" className={inputClass} />
+          <input value={promoMediaUrl} onChange={e => { setPromoMediaUrl(e.target.value); setPromoMediaFile(null); }} placeholder="Image or video URL (optional)" className={inputClass} />
+          <div className="rounded-xl border border-dashed border-purple-500/40 p-3 space-y-2">
+            <label className="block text-[10px] font-bold text-gray-300">OR DIRECT UPLOAD IMAGE / VIDEO</label>
+            <input ref={promoMediaInputRef} type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" onChange={e => { const file = e.target.files?.[0] || null; setPromoMediaFile(file); if (file) setPromoMediaUrl(""); }} className="w-full text-xs text-gray-300 file:mr-2 file:rounded-lg file:border-0 file:bg-purple-600 file:px-3 file:py-2 file:text-white" />
+            {promoMediaFile && <p className="text-[10px] text-purple-300">Selected: {promoMediaFile.name}</p>}
+            <p className="text-[10px] text-gray-500">JPG, PNG, WEBP, MP4 aur WebM supported.</p>
+          </div>
           <input value={promoLink} onChange={e => setPromoLink(e.target.value)} placeholder="Ad click link (optional)" className={inputClass} />
         </div>
         <button type="button" onClick={saveVideoHomeSettings} disabled={saving} className="w-full rounded-xl bg-orange-500 py-3 text-xs font-bold text-white disabled:opacity-50">
