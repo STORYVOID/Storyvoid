@@ -112,7 +112,9 @@ export const VideoTab: React.FC<{ userEmail?: string }> = ({ userEmail = 'guest'
 
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) setHistory(parsed);
+        setHistory(Array.isArray(parsed) ? parsed : []);
+      } else {
+        setHistory([]);
       }
     } catch (err) {
       console.error('Video history error:', err);
@@ -406,6 +408,12 @@ export const VideoTab: React.FC<{ userEmail?: string }> = ({ userEmail = 'guest'
                   );
                 }
 
+                setHistory(previous => {
+                  const updated = previous.filter(entry => entry.episode.id !== currentEpisode.id);
+                  try { localStorage.setItem(historyKey, JSON.stringify(updated)); }
+                  catch (err) { console.error('Could not clear completed video history:', err); }
+                  return updated;
+                });
                 playNext();
               }}
             />
