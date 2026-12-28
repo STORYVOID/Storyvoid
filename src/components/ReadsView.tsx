@@ -193,14 +193,25 @@ export const ReadsView: React.FC<Props> = ({
     setSelectedChapter(null);
     setMessage('');
 
-    const [chapterResult, unlockResult, musicResult] = await Promise.all([
-      supabase
+    let chapterResult = await supabase
+      .from('book_chapters')
+      .select('id,book_id,chapter_number,title,coin_price,reading_mode')
+      .eq('book_id', book.id)
+      .eq('is_published', true)
+      .order('chapter_number');
+
+    // Keep legacy Comic Pages readable if the new migration has not been applied yet.
+    if (chapterResult.error && /reading_mode|column.*does not exist|schema cache/i.test(chapterResult.error.message)) {
+      const legacyResult = await supabase
         .from('book_chapters')
-        .select('id,book_id,chapter_number,title,coin_price,reading_mode')
+        .select('id,book_id,chapter_number,title,coin_price')
         .eq('book_id', book.id)
         .eq('is_published', true)
-        .order('chapter_number'),
+        .order('chapter_number');
+      chapterResult = { ...legacyResult, data: (legacyResult.data || []).map(chapter => ({ ...chapter, reading_mode: 'comic' as const })) };
+    }
 
+    const [unlockResult, musicResult] = await Promise.all([
       supabase
         .from('book_unlocks')
         .select('chapter_id')
