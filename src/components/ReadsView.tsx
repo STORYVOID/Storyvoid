@@ -234,8 +234,11 @@ export const ReadsView: React.FC<Props> = ({
     });
     if (viewError) {
       console.error('Book view tracking error:', viewError);
-    } else if (typeof updatedViewCount === 'number') {
-      setBookViewCounts(previous => ({ ...previous, [book.id]: updatedViewCount }));
+    } else if (updatedViewCount !== null && updatedViewCount !== undefined) {
+      const count = Number(updatedViewCount);
+      if (Number.isFinite(count)) {
+        setBookViewCounts(previous => ({ ...previous, [book.id]: count }));
+      }
     }
 
     let chapterResult = await supabase
