@@ -459,6 +459,7 @@ export const ReadsView: React.FC<Props> = ({
           .sv-scroll-toolbar { position:sticky; top:0; z-index:10; display:flex; align-items:center; gap:10px; padding:11px 12px; border:1px solid rgba(255,255,255,.1); border-radius:14px; background:#1b1820; }
           .sv-scroll-toolbar select { min-width:0; max-width:48%; padding:8px; border-radius:9px; color:#eee; background:#292332; font-size:11px; }
           .sv-scroll-toolbar button { flex-shrink:0; padding:8px 10px; border-radius:9px; color:#eee; background:rgba(255,255,255,.08); font-size:11px; }
+          .sv-scroll-exit { margin-left:auto; width:36px; height:36px; display:flex; align-items:center; justify-content:center; padding:0!important; border-radius:50%!important; background:rgba(255,255,255,.08)!important; color:#eee; font-size:24px!important; line-height:1; }
           .sv-scroll-content { max-height:calc(100dvh - 120px); overflow-y:auto; overscroll-behavior:contain; padding:14px 2px 34px; scrollbar-width:thin; scrollbar-color:#514657 transparent; }
           .sv-scroll-reader-fullscreen .sv-scroll-content { flex:1; min-height:0; max-height:none; padding-top:10px; }
           .sv-scroll-scene { overflow:hidden; margin:0 auto 24px; max-width:760px; border:1px solid rgba(255,255,255,.08); border-radius:16px; background:#1b1820; scroll-margin-top:12px; }
@@ -479,6 +480,7 @@ export const ReadsView: React.FC<Props> = ({
               <button onClick={() => changeMusic(1)} disabled={music.length < 2}>›</button>
               <button onClick={() => setRepeatMusic(v => !v)}>{repeatMusic ? '↻' : 'Repeat'}</button>
               <button onClick={stopMusic}>Stop</button>
+              <button className="sv-scroll-exit" onClick={toggleFullscreen} aria-label="Exit fullscreen" title="Back">×</button>
             </>
           ) : (
             <>
