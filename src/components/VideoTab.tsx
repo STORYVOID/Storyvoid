@@ -637,24 +637,6 @@ export const VideoTab: React.FC<{ userEmail?: string }> = ({ userEmail = 'guest'
               >
                 Refresh
               </button>
-
-              <button
-                onClick={() => {
-                  if (history.length === 0) return;
-
-                  if (
-                    window.confirm(
-                      'Clear your entire video watch history?'
-                    )
-                  ) {
-                    clearHistory();
-                  }
-                }}
-                disabled={history.length === 0}
-                className="text-[10px] font-bold text-red-400 underline disabled:opacity-40 disabled:no-underline"
-              >
-                Clear History
-              </button>
             </div>
           </div>
 
@@ -662,53 +644,6 @@ export const VideoTab: React.FC<{ userEmail?: string }> = ({ userEmail = 'guest'
             <p className="rounded-xl bg-red-950/40 border border-red-900 p-3 text-xs text-red-300">
               {error}
             </p>
-          )}
-
-          {/* CONTINUE WATCHING */}
-          {history.length > 0 && (
-            <div className="space-y-2">
-              <h3 className="text-xs font-black text-gray-300">
-                CONTINUE WATCHING
-              </h3>
-
-              <div className="flex gap-3 overflow-x-auto pb-2">
-                {history.map(item => (
-                  <button
-                    key={item.episode.id}
-                    onClick={() => resumeHistory(item)}
-                    className="shrink-0 w-36 text-left"
-                  >
-                    {item.episode.thumbnail_url ||
-                    item.series.poster_url ? (
-                      <img
-                        src={
-                          item.episode.thumbnail_url ||
-                          item.series.poster_url ||
-                          ''
-                        }
-                        alt={item.episode.title}
-                        className="w-36 h-20 rounded-xl object-cover border border-[#302b39]"
-                      />
-                    ) : (
-                      <div className="w-36 h-20 rounded-xl bg-[#211c29] flex items-center justify-center">
-                        🎬
-                      </div>
-                    )}
-
-                    <p className="text-[10px] font-bold text-white mt-1 truncate">
-                      {item.series.title}
-                    </p>
-
-                    <p className="text-[9px] text-gray-400 truncate">
-                      Episode {item.episode.episode_number} · {formatTime(item.currentTime)}
-                    </p>
-                    <div className="mt-1 h-1 overflow-hidden rounded-full bg-[#393341]">
-                      <div className="h-full rounded-full bg-[#ff741c]" style={{ width: `${Math.min(100, Math.max(0, item.episode.duration_seconds ? item.currentTime / item.episode.duration_seconds * 100 : 0))}%` }} />
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </div>
           )}
 
           {/* FEATURED VIDEO */}
