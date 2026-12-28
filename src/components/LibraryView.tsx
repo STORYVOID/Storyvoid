@@ -406,12 +406,12 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             {followedSeriesList.length > 0 && (
               <section className="space-y-2">
                 <h3 className="text-xs font-extrabold text-white">🎧 Audio Stories ({followedSeriesList.length})</h3>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="flex gap-3 overflow-x-auto pb-2 snap-x snap-mandatory">
             {followedSeriesList.map((story: any) => (
               <button
                 key={story.series_id}
                 onClick={() => onSelectStory(story.title)}
-                className="rounded-xl border border-gray-800 bg-[#16131c] p-2.5 text-left overflow-hidden cursor-pointer hover:border-orange-500 transition-all shadow-md"
+                className="w-36 shrink-0 snap-start rounded-xl border border-gray-800 bg-[#16131c] p-2.5 text-left overflow-hidden cursor-pointer hover:border-orange-500 transition-all shadow-md"
               >
                 <img
                   src={story.cover_url || story.poster_url || ''}
@@ -438,10 +438,10 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             {followedBooksList.length > 0 && (
               <section className="space-y-2">
                 <h3 className="text-xs font-extrabold text-white">📖 Reads Books ({followedBooksList.length})</h3>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="flex gap-3 overflow-x-auto pb-2 snap-x snap-mandatory">
                   {followedBooksList.map((item: any) => (
                     <button key={item.id} onClick={() => onOpenTab('reads')}
-                      className="rounded-xl border border-gray-800 bg-[#16131c] p-2.5 text-left overflow-hidden cursor-pointer hover:border-orange-500 transition-all shadow-md">
+                      className="w-36 shrink-0 snap-start rounded-xl border border-gray-800 bg-[#16131c] p-2.5 text-left overflow-hidden cursor-pointer hover:border-orange-500 transition-all shadow-md">
                       {item.cover_url ? <img src={item.cover_url} alt={item.title} className="w-full h-32 rounded-lg object-cover border border-gray-800"/> : <div className="w-full h-32 rounded-lg bg-[#211c27] flex items-center justify-center">📖</div>}
                       <h3 className="font-bold text-xs mt-2 truncate text-white">{item.title}</h3>
                       <p className="text-[10px] text-orange-400 mt-1">{item.genre || 'Reads'}</p>
@@ -453,10 +453,10 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             {followedVideoSeriesList.length > 0 && (
               <section className="space-y-2">
                 <h3 className="text-xs font-extrabold text-white">🎬 Video Series ({followedVideoSeriesList.length})</h3>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="flex gap-3 overflow-x-auto pb-2 snap-x snap-mandatory">
                   {followedVideoSeriesList.map((item: any) => (
                     <button key={item.id} onClick={() => onOpenTab('video')}
-                      className="rounded-xl border border-gray-800 bg-[#16131c] p-2.5 text-left overflow-hidden cursor-pointer hover:border-orange-500 transition-all shadow-md">
+                      className="w-36 shrink-0 snap-start rounded-xl border border-gray-800 bg-[#16131c] p-2.5 text-left overflow-hidden cursor-pointer hover:border-orange-500 transition-all shadow-md">
                       {item.poster_url ? <img src={item.poster_url} alt={item.title} className="w-full h-32 rounded-lg object-cover border border-gray-800"/> : <div className="w-full h-32 rounded-lg bg-[#211c27] flex items-center justify-center">🎬</div>}
                       <span className="inline-block mt-2 bg-orange-950 text-orange-300 px-2 py-0.5 rounded text-[9px] font-bold">{item.genre || 'Video'}</span>
                       <h3 className="font-bold text-xs mt-1 truncate text-white">{item.title}</h3>
