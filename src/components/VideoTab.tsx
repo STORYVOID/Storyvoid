@@ -163,14 +163,6 @@ export const VideoTab: React.FC<{ userEmail?: string }> = ({ userEmail = 'guest'
     force = false
   ) => {
     if (!Number.isFinite(currentTime) || currentTime <= 0) return;
-    if (episode.duration_seconds && currentTime >= episode.duration_seconds - 3) {
-      try {
-        localStorage.setItem(historyKey, JSON.stringify(history.filter(entry => entry.episode.id !== episode.id)));
-      } catch (err) { console.error('Could not update completed video history:', err); }
-      setHistory(previous => previous.filter(entry => entry.episode.id !== episode.id));
-      return;
-    }
-
     const now = Date.now();
     const lastSaved = lastSaveRef.current[episode.id] || 0;
 
@@ -191,7 +183,7 @@ export const VideoTab: React.FC<{ userEmail?: string }> = ({ userEmail = 'guest'
         ...previous.filter(
           entry => entry.episode.id !== episode.id
         ),
-      ].slice(0, 30);
+      ].slice(0, 10);
 
       try {
         localStorage.setItem(historyKey, JSON.stringify(updated));
@@ -433,12 +425,6 @@ export const VideoTab: React.FC<{ userEmail?: string }> = ({ userEmail = 'guest'
                   );
                 }
 
-                setHistory(previous => {
-                  const updated = previous.filter(entry => entry.episode.id !== currentEpisode.id);
-                  try { localStorage.setItem(historyKey, JSON.stringify(updated)); }
-                  catch (err) { console.error('Could not clear completed video history:', err); }
-                  return updated;
-                });
                 playNext();
               }}
             />
