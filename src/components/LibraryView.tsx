@@ -81,14 +81,21 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
   // LOAD FOLLOWED READS BOOKS FROM THE SAME USER'S LOCAL LIBRARY
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem(`storyvoid_reads_follows_${(userEmail || 'guest').trim().toLowerCase()}`);
-      const parsed = saved ? JSON.parse(saved) : [];
-      setFollowedBookIds(Array.isArray(parsed) ? parsed : []);
-    } catch (error) {
-      console.error('Library Reads follows loading error:', error);
-      setFollowedBookIds([]);
-    }
+    let active = true;
+    const loadReadsFollows = async () => {
+      try {
+        const { data } = await supabase.auth.getUser();
+        const userId = data.user?.id;
+        const saved = userId ? localStorage.getItem(`storyvoid_reads_follows_${userId}`) : null;
+        const parsed = saved ? JSON.parse(saved) : [];
+        if (active) setFollowedBookIds(Array.isArray(parsed) ? parsed : []);
+      } catch (error) {
+        console.error('Library Reads follows loading error:', error);
+        if (active) setFollowedBookIds([]);
+      }
+    };
+    void loadReadsFollows();
+    return () => { active = false; };
   }, [userEmail]);
 
   // LOAD FOLLOWED VIDEO SERIES FROM THE SAME USER'S LOCAL LIBRARY
