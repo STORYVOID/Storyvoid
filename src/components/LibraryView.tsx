@@ -6,6 +6,7 @@ interface LibraryViewProps {
   series: any[];
   onSelectStory: (title: string) => void;
   onEpisodeClick: (ep: any, playlist: any[]) => void;
+  onOpenTab: (tab: 'video' | 'reads') => void;
   userEmail?: string;
 }
 
@@ -13,13 +14,65 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   series,
   onSelectStory,
   onEpisodeClick,
+  onOpenTab,
   userEmail,
 }) => {
   const [activeSubTab, setActiveSubTab] = useState<'following' | 'history'>('following');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [videoSeries, setVideoSeries] = useState<any[]>([]);
+  const [books, setBooks] = useState<any[]>([]);
+  const [loadingSearchCatalogs, setLoadingSearchCatalogs] = useState(false);
   const [followedSeriesIds, setFollowedSeriesIds] = useState<string[]>([]);
   const [historyEpisodes, setHistoryEpisodes] = useState<any[]>([]);
   const [loadingFollows, setLoadingFollows] = useState(true);
   const [followError, setFollowError] = useState('');
+
+  // LOAD VIDEO AND READ CATALOGS FOR LIBRARY SEARCH
+  useEffect(() => {
+    let active = true;
+    const loadCatalogs = async () => {
+      setLoadingSearchCatalogs(true);
+      try {
+        const [videos, reads] = await Promise.all([
+          supabase.from('video_series')
+            .select('id,title,genre,description,poster_url')
+            .eq('is_published', true)
+            .order('created_at', { ascending: false }),
+          supabase.from('books')
+            .select('id,title,genre,description,cover_url')
+            .eq('is_published', true)
+            .order('created_at', { ascending: false }),
+        ]);
+        if (videos.error) throw videos.error;
+        if (reads.error) throw reads.error;
+        if (active) {
+          setVideoSeries(videos.data || []);
+          setBooks(reads.data || []);
+        }
+      } catch (error) {
+        console.error('Library search catalog error:', error);
+      } finally {
+        if (active) setLoadingSearchCatalogs(false);
+      }
+    };
+    void loadCatalogs();
+    return () => { active = false; };
+  }, []);
+
+  const normalizedSearch = searchQuery.trim().toLowerCase();
+  const matchesSearch = (...values: any[]) =>
+    !normalizedSearch || values.some(value =>
+      String(value || '').toLowerCase().includes(normalizedSearch)
+    );
+  const matchingStories = followedSeriesList.filter((item: any) =>
+    matchesSearch(item.title, item.genre, item.description)
+  );
+  const matchingVideos = videoSeries.filter((item: any) =>
+    matchesSearch(item.title, item.genre, item.description)
+  );
+  const matchingReads = books.filter((item: any) =>
+    matchesSearch(item.title, item.genre, item.description)
+  );
 
   // LOAD FOLLOWED STORIES
   useEffect(() => {
@@ -144,6 +197,74 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         My Library
       </h2>
 
+      <div className="relative">
+        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">⌕</span>
+        <input
+          type="search"
+          value={searchQuery}
+          onChange={event => setSearchQuery(event.target.value)}
+          placeholder="Search stories, videos, reads..."
+          aria-label="Search library stories, videos and reads"
+          className="w-full rounded-xl border border-gray-800 bg-[#16131c] py-3 pl-9 pr-10 text-xs text-white outline-none placeholder:text-gray-500 focus:border-orange-500"
+        />
+        {searchQuery && (
+          <button type="button" onClick={() => setSearchQuery('')} aria-label="Clear search"
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-lg text-gray-400">×</button>
+        )}
+      </div>
+
+      {normalizedSearch ? (
+        <div className="space-y-4">
+          {loadingSearchCatalogs ? (
+            <p className="py-8 text-center text-xs text-gray-400">Searching your library...</p>
+          ) : (
+            <>
+              <section className="space-y-2">
+                <h3 className="text-xs font-extrabold text-white">Stories ({matchingStories.length})</h3>
+                {matchingStories.length ? (
+                  <div className="grid grid-cols-3 gap-2">
+                    {matchingStories.map((item: any) => (
+                      <button key={item.series_id} onClick={() => onSelectStory(item.title)}
+                        className="rounded-xl border border-gray-800 bg-[#16131c] p-2 text-left">
+                        {item.cover_url || item.poster_url ? <img src={item.cover_url || item.poster_url} alt="" className="h-24 w-full rounded-lg object-cover"/> : <div className="h-24 rounded-lg bg-[#211c27] flex items-center justify-center">🎧</div>}
+                        <p className="mt-2 line-clamp-2 text-[10px] font-bold">{item.title}</p>
+                      </button>
+                    ))}
+                  </div>
+                ) : <p className="text-[10px] text-gray-500">No matching followed stories.</p>}
+              </section>
+              <section className="space-y-2">
+                <h3 className="text-xs font-extrabold text-white">Videos ({matchingVideos.length})</h3>
+                {matchingVideos.length ? (
+                  <div className="grid grid-cols-3 gap-2">
+                    {matchingVideos.map((item: any) => (
+                      <button key={item.id} onClick={() => onOpenTab('video')}
+                        className="rounded-xl border border-gray-800 bg-[#16131c] p-2 text-left">
+                        {item.poster_url ? <img src={item.poster_url} alt="" className="h-24 w-full rounded-lg object-cover"/> : <div className="h-24 rounded-lg bg-[#211c27] flex items-center justify-center">▶</div>}
+                        <p className="mt-2 line-clamp-2 text-[10px] font-bold">{item.title}</p>
+                      </button>
+                    ))}
+                  </div>
+                ) : <p className="text-[10px] text-gray-500">No matching videos.</p>}
+              </section>
+              <section className="space-y-2">
+                <h3 className="text-xs font-extrabold text-white">Reads ({matchingReads.length})</h3>
+                {matchingReads.length ? (
+                  <div className="grid grid-cols-3 gap-2">
+                    {matchingReads.map((item: any) => (
+                      <button key={item.id} onClick={() => onOpenTab('reads')}
+                        className="rounded-xl border border-gray-800 bg-[#16131c] p-2 text-left">
+                        {item.cover_url ? <img src={item.cover_url} alt="" className="h-24 w-full rounded-lg object-cover"/> : <div className="h-24 rounded-lg bg-[#211c27] flex items-center justify-center">📖</div>}
+                        <p className="mt-2 line-clamp-2 text-[10px] font-bold">{item.title}</p>
+                      </button>
+                    ))}
+                  </div>
+                ) : <p className="text-[10px] text-gray-500">No matching reads.</p>}
+              </section>
+            </>
+          )}
+        </div>
+      ) : (
       <div className="flex gap-2 border-b border-gray-800 pb-2">
         <button
           onClick={() => setActiveSubTab('following')}
@@ -262,6 +383,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             ))}
           </div>
         )
+      )}
       )}
     </div>
   );
