@@ -1,5 +1,6 @@
 
 import React, { useState, useEffect, useRef } from 'react';
+import { App as CapacitorApp } from '@capacitor/app';
 import { supabase } from './supabaseClient';
 
 import { AuthScreen } from './components/AuthScreen';
@@ -427,6 +428,47 @@ export default function App() {
       authListener.subscription.unsubscribe();
     };
   }, []);
+
+  // Central Android hardware Back handling. Child screens get first chance to close their own detail/player.
+  useEffect(() => {
+    const handleBack = () => {
+      const backEvent = new CustomEvent('storyvoid:back', { cancelable: true });
+      window.dispatchEvent(backEvent);
+      if (backEvent.defaultPrevented) return;
+
+      if (isCoinStoreOpen) {
+        setIsCoinStoreOpen(false);
+        return;
+      }
+      if (modalConfig.isOpen) {
+        setModalConfig(prev => ({ ...prev, isOpen: false }));
+        return;
+      }
+      if (showLaunchPromos) {
+        setShowLaunchPromos(false);
+        return;
+      }
+      if (activeTab !== 'home') {
+        setActiveTab('home');
+        setSelectedStoryTitle('');
+        return;
+      }
+      if (window.confirm('STORYVOID se bahar nikalna hai?')) {
+        void CapacitorApp.exitApp();
+      }
+    };
+
+    const listener = CapacitorApp.addListener('backButton', handleBack);
+    // Browser/keyboard fallback for web builds and desktop testing.
+    const keyHandler = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') handleBack();
+    };
+    window.addEventListener('keydown', keyHandler);
+    return () => {
+      void listener.then(handle => handle.remove());
+      window.removeEventListener('keydown', keyHandler);
+    };
+  }, [activeTab, isCoinStoreOpen, modalConfig.isOpen, showLaunchPromos]);
 
   // SHOW PROMOTIONS ONCE AFTER SPLASH
   useEffect(() => {
