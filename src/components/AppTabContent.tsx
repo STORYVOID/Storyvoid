@@ -59,10 +59,17 @@ export const AppTabContent: React.FC<AppTabContentProps> = ({
   useEffect(() => {
     if (activeTab !== 'video' && activeTab !== 'search') {
       setSelectedVideoSeriesId(null);
+    }
+    if (activeTab !== 'reads' && activeTab !== 'search') {
+      setSelectedBookId(null);
+    }
+    if (activeTab !== 'home' && activeTab !== 'search') {
       setOpenedFromSearch(false);
     }
   }, [activeTab]);
   const returnToSearch = () => {
+    // Clear the Home story detail as well, so the regular Home tab opens at its listing.
+    homeProps.onBackToStories?.();
     setOpenedFromSearch(false);
     onTabChange('search');
   };
