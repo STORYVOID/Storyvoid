@@ -29,7 +29,7 @@ interface WatchHistory {
   updatedAt: number;
 }
 
-export const VideoTab: React.FC<{ userEmail?: string }> = ({ userEmail = 'guest' }) => {
+export const VideoTab: React.FC<{ userEmail?: string; initialSeriesId?: string | null }> = ({ userEmail = 'guest', initialSeriesId = null }) => {
   const [seriesList, setSeriesList] = useState<VideoSeries[]>([]);
   const [episodes, setEpisodes] = useState<VideoEpisode[]>([]);
   const [selectedSeries, setSelectedSeries] =
@@ -246,6 +246,12 @@ export const VideoTab: React.FC<{ userEmail?: string }> = ({ userEmail = 'guest'
       setLoadingEpisodes(false);
     }
   };
+
+  useEffect(() => {
+    if (loading || !initialSeriesId || selectedSeries?.id === initialSeriesId) return;
+    const match = seriesList.find(item => item.id === initialSeriesId);
+    if (match) void openSeries(match);
+  }, [initialSeriesId, loading, seriesList, selectedSeries?.id]);
 
   const openSeries = async (series: VideoSeries) => {
     setSelectedSeries(series);
