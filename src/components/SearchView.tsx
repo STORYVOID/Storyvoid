@@ -1,8 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../supabaseClient';
 
-type SearchCategory = 'Audio' | 'Video' | 'Reads';
-
 interface SearchViewProps {
   stories: any[];
   series?: any[];
@@ -12,8 +10,6 @@ interface SearchViewProps {
   onSelectBook: (id: string) => void;
   searchQuery?: string;
   onSearchQueryChange?: (value: string) => void;
-  searchCategory?: SearchCategory;
-  onSearchCategoryChange?: (value: SearchCategory) => void;
 }
 
 export const SearchView: React.FC<SearchViewProps> = ({
@@ -24,20 +20,12 @@ export const SearchView: React.FC<SearchViewProps> = ({
   onSelectBook,
   searchQuery: controlledSearchQuery,
   onSearchQueryChange,
-  searchCategory: controlledSearchCategory,
-  onSearchCategoryChange,
 }) => {
   const [localSearchQuery, setLocalSearchQuery] = useState('');
-  const [localCategory, setLocalCategory] = useState<SearchCategory>('Audio');
   const searchQuery = controlledSearchQuery ?? localSearchQuery;
-  const category = controlledSearchCategory ?? localCategory;
   const setSearchQuery = (value: string) => {
     setLocalSearchQuery(value);
     onSearchQueryChange?.(value);
-  };
-  const setCategory = (value: SearchCategory) => {
-    setLocalCategory(value);
-    onSearchCategoryChange?.(value);
   };
   const [videoSeries, setVideoSeries] = useState<any[]>([]);
   const [books, setBooks] = useState<any[]>([]);
@@ -111,7 +99,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
     matches(item.title, item.genre, item.description)
   );
 
-  const totalResults = category === 'Audio' ? storyResults.length : category === 'Video' ? videoResults.length : readResults.length;
+  const totalResults = storyResults.length + videoResults.length + readResults.length;
 
   const imageClass = 'h-24 w-full rounded-lg border border-white/10 bg-[#211c27] object-cover';
   const cardClass = 'min-w-0 rounded-xl border border-white/10 bg-[#17141d] p-2.5 text-left transition hover:border-orange-500/60';
@@ -121,7 +109,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
       <div>
         <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-orange-400">DISCOVER STORYVOID</p>
         <h2 className="mt-1 text-xl font-black text-white">Search anything</h2>
-        <p className="mt-1 text-xs text-gray-400">Choose Audio, Video or Reads, then search only that collection.</p>
+        <p className="mt-1 text-xs text-gray-400">Search across Audio Stories, Video Series and Reads in one place.</p>
       </div>
 
       <div className="relative">
@@ -130,23 +118,14 @@ export const SearchView: React.FC<SearchViewProps> = ({
           type="search"
           value={searchQuery}
           onChange={event => setSearchQuery(event.target.value)}
-          placeholder="Search in selected category..."
-          aria-label="Search selected Storyvoid category"
+          placeholder="Search stories, videos, books..."
+          aria-label="Search all Storyvoid content"
           className="w-full rounded-xl border border-white/10 bg-[#17141d] py-3.5 pl-10 pr-10 text-sm text-white outline-none placeholder:text-gray-500 focus:border-orange-500"
         />
         {searchQuery && (
           <button type="button" onClick={() => setSearchQuery('')} aria-label="Clear search"
             className="absolute right-3 top-1/2 -translate-y-1/2 text-lg text-gray-400">×</button>
         )}
-      </div>
-
-      <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none">
-        {(['Audio', 'Video', 'Reads'] as SearchCategory[]).map(item => (
-          <button key={item} type="button" onClick={() => setCategory(item)}
-            className={`shrink-0 rounded-xl border px-4 py-2.5 text-xs font-extrabold transition ${category === item ? 'border-orange-500 bg-orange-500 text-white shadow-lg shadow-orange-950/30' : 'border-white/10 bg-[#17141d] text-gray-400'}`}>
-            {item === 'Audio' ? '🎧 Audio' : item === 'Video' ? '🎬 Video' : '📚 Reads'}
-          </button>
-        ))}
       </div>
 
       {loadingCatalogs && <p className="py-3 text-center text-xs text-gray-500">Loading videos and reads...</p>}
@@ -159,7 +138,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
         </div>
       )}
 
-      {category === 'Audio' && storyResults.length > 0 && (
+      {storyResults.length > 0 && (
         <section className="space-y-2.5">
           <div className="flex items-center justify-between"><h3 className="text-sm font-extrabold text-white">Audio Stories</h3><span className="text-[10px] text-gray-500">{storyResults.length} found</span></div>
           <div className="grid grid-cols-3 gap-2">
@@ -174,7 +153,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
         </section>
       )}
 
-      {category === 'Video' && videoResults.length > 0 && (
+      {videoResults.length > 0 && (
         <section className="space-y-2.5">
           <div className="flex items-center justify-between"><h3 className="text-sm font-extrabold text-white">Video Series</h3><span className="text-[10px] text-gray-500">{videoResults.length} found</span></div>
           <div className="grid grid-cols-3 gap-2">
@@ -189,7 +168,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
         </section>
       )}
 
-      {category === 'Reads' && readResults.length > 0 && (
+      {readResults.length > 0 && (
         <section className="space-y-2.5">
           <div className="flex items-center justify-between"><h3 className="text-sm font-extrabold text-white">Reads & Books</h3><span className="text-[10px] text-gray-500">{readResults.length} found</span></div>
           <div className="grid grid-cols-3 gap-2">
