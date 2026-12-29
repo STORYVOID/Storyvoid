@@ -83,6 +83,16 @@ export const HomeTab: React.FC<HomeTabProps> = ({
     }
   }, []);
 
+  useEffect(() => {
+    if (!selectedStory) return;
+    const handleHardwareBack = (event: Event) => {
+      event.preventDefault();
+      onBackToStories();
+    };
+    window.addEventListener('storyvoid:back', handleHardwareBack);
+    return () => window.removeEventListener('storyvoid:back', handleHardwareBack);
+  }, [selectedStory, onBackToStories]);
+
   const isVideoFile = (url: string) => {
     if (!url) return false;
     const lower = url.toLowerCase();
