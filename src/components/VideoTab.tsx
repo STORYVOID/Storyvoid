@@ -29,7 +29,7 @@ interface WatchHistory {
   updatedAt: number;
 }
 
-export const VideoTab: React.FC<{ userEmail?: string; initialSeriesId?: string | null }> = ({ userEmail = 'guest', initialSeriesId = null }) => {
+export const VideoTab: React.FC<{ userEmail?: string; initialSeriesId?: string | null; onBackToSearch?: () => void }> = ({ userEmail = 'guest', initialSeriesId = null, onBackToSearch }) => {
   const [seriesList, setSeriesList] = useState<VideoSeries[]>([]);
   const [episodes, setEpisodes] = useState<VideoEpisode[]>([]);
   const [selectedSeries, setSelectedSeries] =
@@ -354,6 +354,10 @@ export const VideoTab: React.FC<{ userEmail?: string; initialSeriesId?: string |
   };
 
   const backToAllVideos = () => {
+    if (onBackToSearch) {
+      onBackToSearch();
+      return;
+    }
     setSelectedSeries(null);
     setCurrentEpisode(null);
     setVideoUrl('');
