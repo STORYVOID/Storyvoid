@@ -82,7 +82,6 @@ export const AppTabContent: React.FC<AppTabContentProps> = ({
             onTabChange('home');
             homeProps.onSelectStory(title);
           }}
-          onOpenTab={onTabChange}
           onSelectVideoSeries={(id) => { setSelectedVideoSeriesId(id); onTabChange('video'); }}
           onSelectBook={(id) => { setSelectedBookId(id); onTabChange('reads'); }}
         />
