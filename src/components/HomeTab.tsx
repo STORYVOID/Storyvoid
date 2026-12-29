@@ -390,12 +390,12 @@ export const HomeTab: React.FC<HomeTabProps> = ({
               No stories available.
             </p>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 pb-2">
+            <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-none snap-x snap-mandatory">
               {displayedStories.map((story: any) => (
                 <button
                   key={story.title}
                   onClick={() => onSelectStory(story.title)}
-                  className="w-full min-w-0 rounded-xl border border-[#302b39] bg-[#17141d] p-2 text-left overflow-hidden cursor-pointer hover:border-orange-500 transition-all shadow-md"
+                  className="w-[39%] min-w-[138px] max-w-[160px] shrink-0 snap-start rounded-xl border border-[#302b39] bg-[#17141d] p-2 text-left overflow-hidden cursor-pointer hover:border-orange-500 transition-all shadow-md"
                 >
                   {story.cover_url ? (
                     <img
@@ -420,6 +420,10 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                   <p className="text-[10px] text-gray-400 mt-1">
                     {story.episodesCount}{' '}
                     {story.episodesCount === 1 ? 'Episode' : 'Episodes'}
+                  </p>
+
+                  <p className="text-[9px] text-gray-400 mt-1">
+                    ◉ {(storyViewCounts[String(story.series_id || '')] || 0).toLocaleString()} listens
                   </p>
                 </button>
               ))}
