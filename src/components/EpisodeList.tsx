@@ -188,7 +188,7 @@ export const EpisodeList: React.FC<EpisodeListProps> = ({
         {onBackToStories && (
           <button
             onClick={onBackToStories}
-            className="text-[11px] text-[#ff8a43] font-bold px-3 py-1.5 rounded-xl bg-[#16131c] border border-gray-800 cursor-pointer"
+            className="inline-flex items-center text-[11px] text-[#ff8a43] font-bold px-3 py-2 rounded-xl bg-[#1a151f] border border-orange-500/60 shadow-sm shadow-orange-950/30 hover:border-orange-400 hover:bg-[#211923] transition-colors cursor-pointer"
           >
             ← Back
           </button>
