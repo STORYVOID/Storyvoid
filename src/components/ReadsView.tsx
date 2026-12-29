@@ -40,6 +40,7 @@ interface Props {
   onOpenCoinStore: () => void;
   isAdmin: boolean;
   initialBookId?: string | null;
+  onBackToSearch?: () => void;
 }
 
 export const ReadsView: React.FC<Props> = ({
@@ -48,7 +49,8 @@ export const ReadsView: React.FC<Props> = ({
   onCoinsChanged,
   onOpenCoinStore,
   isAdmin,
-  initialBookId = null
+  initialBookId = null,
+  onBackToSearch
 }) => {
   const [books, setBooks] = useState<Book[]>([]);
   const [bookViewCounts, setBookViewCounts] = useState<Record<string, number>>({});
@@ -1267,7 +1269,10 @@ export const ReadsView: React.FC<Props> = ({
     return (
       <section className="max-w-xl mx-auto space-y-4 text-white">
         <button
-          onClick={() => setSelectedBook(null)}
+          onClick={() => {
+            if (onBackToSearch) onBackToSearch();
+            else setSelectedBook(null);
+          }}
           className="text-orange-400 text-sm font-bold"
         >
           ← All Books
