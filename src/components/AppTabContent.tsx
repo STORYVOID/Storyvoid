@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { HomeTab } from './HomeTab';
 import { SearchView } from './SearchView';
 import { VideoTab } from './VideoTab';
@@ -54,6 +54,14 @@ export const AppTabContent: React.FC<AppTabContentProps> = ({
   const [selectedBookId, setSelectedBookId] = useState<string | null>(null);
   const [openedFromSearch, setOpenedFromSearch] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+
+  // A series opened from Search is a one-time navigation target. Clear it when leaving Video so the normal Video tab never reopens stale detail.
+  useEffect(() => {
+    if (activeTab !== 'video' && activeTab !== 'search') {
+      setSelectedVideoSeriesId(null);
+      setOpenedFromSearch(false);
+    }
+  }, [activeTab]);
   const returnToSearch = () => {
     setOpenedFromSearch(false);
     onTabChange('search');
