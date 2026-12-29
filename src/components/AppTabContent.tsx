@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { HomeTab } from './HomeTab';
 import { SearchView } from './SearchView';
 import { VideoTab } from './VideoTab';
@@ -50,12 +50,15 @@ export const AppTabContent: React.FC<AppTabContentProps> = ({
   adMessage,
   isClaimingReward,
 }) => {
+  const [selectedVideoSeriesId, setSelectedVideoSeriesId] = useState<string | null>(null);
+  const [selectedBookId, setSelectedBookId] = useState<string | null>(null);
+
   switch (activeTab) {
     case 'home':
       return <HomeTab {...homeProps} />;
 
     case 'video':
-      return <VideoTab userEmail={userEmail} />;
+      return <VideoTab userEmail={userEmail} initialSeriesId={selectedVideoSeriesId} />;
 
     case 'reads':
       return (
@@ -65,6 +68,7 @@ export const AppTabContent: React.FC<AppTabContentProps> = ({
           onCoinsChanged={onCoinsChanged}
           onOpenCoinStore={onOpenCoinStore}
           isAdmin={isAdmin}
+          initialBookId={selectedBookId}
         />
       );
 
@@ -79,6 +83,8 @@ export const AppTabContent: React.FC<AppTabContentProps> = ({
             homeProps.onSelectStory(title);
           }}
           onOpenTab={onTabChange}
+          onSelectVideoSeries={(id) => { setSelectedVideoSeriesId(id); onTabChange('video'); }}
+          onSelectBook={(id) => { setSelectedBookId(id); onTabChange('reads'); }}
         />
       );
 
