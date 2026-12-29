@@ -70,6 +70,10 @@ export const AppTabContent: React.FC<AppTabContentProps> = ({
   const returnToSearch = () => {
     // Clear the Home story detail as well, so the regular Home tab opens at its listing.
     homeProps.onBackToStories?.();
+    // These IDs are only for opening a detail directly from Search.
+    // Clear them on return so tapping Video/Reads again opens the normal listing.
+    setSelectedVideoSeriesId(null);
+    setSelectedBookId(null);
     setOpenedFromSearch(false);
     onTabChange('search');
   };
