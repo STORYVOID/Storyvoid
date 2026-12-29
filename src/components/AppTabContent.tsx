@@ -52,13 +52,21 @@ export const AppTabContent: React.FC<AppTabContentProps> = ({
 }) => {
   const [selectedVideoSeriesId, setSelectedVideoSeriesId] = useState<string | null>(null);
   const [selectedBookId, setSelectedBookId] = useState<string | null>(null);
+  const [openedFromSearch, setOpenedFromSearch] = useState(false);
+  const returnToSearch = () => {
+    setOpenedFromSearch(false);
+    onTabChange('search');
+  };
 
   switch (activeTab) {
     case 'home':
-      return <HomeTab {...homeProps} />;
+      return <HomeTab {...homeProps} onBackToStories={() => {
+        if (openedFromSearch) returnToSearch();
+        else homeProps.onBackToStories();
+      }} />;
 
     case 'video':
-      return <VideoTab userEmail={userEmail} initialSeriesId={selectedVideoSeriesId} />;
+      return <VideoTab userEmail={userEmail} initialSeriesId={selectedVideoSeriesId} onBackToSearch={openedFromSearch ? returnToSearch : undefined} />;
 
     case 'reads':
       return (
@@ -69,6 +77,7 @@ export const AppTabContent: React.FC<AppTabContentProps> = ({
           onOpenCoinStore={onOpenCoinStore}
           isAdmin={isAdmin}
           initialBookId={selectedBookId}
+          onBackToSearch={openedFromSearch ? returnToSearch : undefined}
         />
       );
 
@@ -79,11 +88,12 @@ export const AppTabContent: React.FC<AppTabContentProps> = ({
           series={series}
           onEpisodeClick={onEpisodeClick}
           onSelectStory={(title) => {
+            setOpenedFromSearch(true);
             onTabChange('home');
             homeProps.onSelectStory(title);
           }}
-          onSelectVideoSeries={(id) => { setSelectedVideoSeriesId(id); onTabChange('video'); }}
-          onSelectBook={(id) => { setSelectedBookId(id); onTabChange('reads'); }}
+          onSelectVideoSeries={(id) => { setOpenedFromSearch(true); setSelectedVideoSeriesId(id); onTabChange('video'); }}
+          onSelectBook={(id) => { setOpenedFromSearch(true); setSelectedBookId(id); onTabChange('reads'); }}
         />
       );
 
