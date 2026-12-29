@@ -365,6 +365,17 @@ export const VideoTab: React.FC<{ userEmail?: string; initialSeriesId?: string |
     setError('');
   };
 
+  useEffect(() => {
+    const handleHardwareBack = (event: Event) => {
+      if (currentEpisode) backToSeries();
+      else if (selectedSeries) backToAllVideos();
+      else return;
+      event.preventDefault();
+    };
+    window.addEventListener('storyvoid:back', handleHardwareBack);
+    return () => window.removeEventListener('storyvoid:back', handleHardwareBack);
+  }, [currentEpisode, selectedSeries, onBackToSearch]);
+
   const formatTime = (seconds: number) => {
     if (!Number.isFinite(seconds)) return '00:00';
 
