@@ -63,7 +63,9 @@ export const AppTabContent: React.FC<AppTabContentProps> = ({
     if (activeTab !== 'reads' && activeTab !== 'search') {
       setSelectedBookId(null);
     }
-    if (activeTab !== 'home' && activeTab !== 'search') {
+    // Keep the Search origin while a Search-opened detail is shown in Home, Video or Reads.
+    // The detail screen needs this flag to route its Back action to Search.
+    if (activeTab !== 'home' && activeTab !== 'search' && activeTab !== 'video' && activeTab !== 'reads') {
       setOpenedFromSearch(false);
     }
   }, [activeTab]);
