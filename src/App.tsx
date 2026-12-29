@@ -432,10 +432,6 @@ export default function App() {
   // Central Android hardware Back handling. Child screens get first chance to close their own detail/player.
   useEffect(() => {
     const handleBack = () => {
-      const backEvent = new CustomEvent('storyvoid:back', { cancelable: true });
-      window.dispatchEvent(backEvent);
-      if (backEvent.defaultPrevented) return;
-
       if (isCoinStoreOpen) {
         setIsCoinStoreOpen(false);
         return;
@@ -448,6 +444,11 @@ export default function App() {
         setShowLaunchPromos(false);
         return;
       }
+
+      const backEvent = new CustomEvent('storyvoid:back', { cancelable: true });
+      window.dispatchEvent(backEvent);
+      if (backEvent.defaultPrevented) return;
+
       if (activeTab !== 'home') {
         setActiveTab('home');
         setSelectedStoryTitle('');
