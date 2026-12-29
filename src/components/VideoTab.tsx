@@ -427,7 +427,7 @@ export const VideoTab: React.FC<{ userEmail?: string; initialSeriesId?: string |
         <div className="space-y-3">
           <button
             onClick={backToSeries}
-            className="text-xs font-bold text-orange-400"
+            className="inline-flex items-center rounded-xl border border-orange-500/60 bg-[#1a151f] px-3 py-2 text-xs font-bold text-orange-400 shadow-sm shadow-orange-950/30 transition-colors hover:border-orange-400 hover:bg-[#211923]"
           >
             ← Back to Episodes
           </button>
@@ -581,7 +581,7 @@ export const VideoTab: React.FC<{ userEmail?: string; initialSeriesId?: string |
         <div className="space-y-4">
           <button
             onClick={backToAllVideos}
-            className="text-xs font-bold text-orange-400"
+            className="inline-flex items-center rounded-xl border border-orange-500/60 bg-[#1a151f] px-3 py-2 text-xs font-bold text-orange-400 shadow-sm shadow-orange-950/30 transition-colors hover:border-orange-400 hover:bg-[#211923]"
           >
             ← All Video Stories
           </button>
