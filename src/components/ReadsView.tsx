@@ -226,12 +226,6 @@ export const ReadsView: React.FC<Props> = ({
     }
   };
 
-  useEffect(() => {
-    if (loading || !initialBookId || selectedBook?.id === initialBookId) return;
-    const match = books.find(item => item.id === initialBookId);
-    if (match) void openBook(match);
-  }, [initialBookId, loading, books, selectedBook?.id]);
-
   const openBook = async (book: Book) => {
     setSelectedBook(book);
     setSelectedChapter(null);
@@ -298,6 +292,12 @@ export const ReadsView: React.FC<Props> = ({
     setMusic((musicResult.data || []) as Music[]);
   };
   
+  useEffect(() => {
+    if (loading || !initialBookId || selectedBook?.id === initialBookId) return;
+    const match = books.find(item => item.id === initialBookId);
+    if (match) void openBook(match);
+  }, [initialBookId, loading, books, selectedBook?.id]);
+
   const openChapter = async (chapter: Chapter) => {
     setMessage('');
 
