@@ -53,6 +53,8 @@ export const AppTabContent: React.FC<AppTabContentProps> = ({
   const [selectedVideoSeriesId, setSelectedVideoSeriesId] = useState<string | null>(null);
   const [selectedBookId, setSelectedBookId] = useState<string | null>(null);
   const [openedFromSearch, setOpenedFromSearch] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchCategory, setSearchCategory] = useState<'Audio' | 'Video' | 'Reads'>('Audio');
   const returnToSearch = () => {
     setOpenedFromSearch(false);
     onTabChange('search');
@@ -94,6 +96,10 @@ export const AppTabContent: React.FC<AppTabContentProps> = ({
           }}
           onSelectVideoSeries={(id) => { setOpenedFromSearch(true); setSelectedVideoSeriesId(id); onTabChange('video'); }}
           onSelectBook={(id) => { setOpenedFromSearch(true); setSelectedBookId(id); onTabChange('reads'); }}
+          searchQuery={searchQuery}
+          onSearchQueryChange={setSearchQuery}
+          searchCategory={searchCategory}
+          onSearchCategoryChange={setSearchCategory}
         />
       );
 
