@@ -10,6 +10,10 @@ interface SearchViewProps {
   onSelectStory: (title: string) => void;
   onSelectVideoSeries: (id: string) => void;
   onSelectBook: (id: string) => void;
+  searchQuery?: string;
+  onSearchQueryChange?: (value: string) => void;
+  searchCategory?: SearchCategory;
+  onSearchCategoryChange?: (value: SearchCategory) => void;
 }
 
 export const SearchView: React.FC<SearchViewProps> = ({
@@ -18,9 +22,23 @@ export const SearchView: React.FC<SearchViewProps> = ({
   onSelectStory,
   onSelectVideoSeries,
   onSelectBook,
+  searchQuery: controlledSearchQuery,
+  onSearchQueryChange,
+  searchCategory: controlledSearchCategory,
+  onSearchCategoryChange,
 }) => {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [category, setCategory] = useState<SearchCategory>('Audio');
+  const [localSearchQuery, setLocalSearchQuery] = useState('');
+  const [localCategory, setLocalCategory] = useState<SearchCategory>('Audio');
+  const searchQuery = controlledSearchQuery ?? localSearchQuery;
+  const category = controlledSearchCategory ?? localCategory;
+  const setSearchQuery = (value: string) => {
+    setLocalSearchQuery(value);
+    onSearchQueryChange?.(value);
+  };
+  const setCategory = (value: SearchCategory) => {
+    setLocalCategory(value);
+    onSearchCategoryChange?.(value);
+  };
   const [videoSeries, setVideoSeries] = useState<any[]>([]);
   const [books, setBooks] = useState<any[]>([]);
   const [loadingCatalogs, setLoadingCatalogs] = useState(true);
