@@ -97,8 +97,6 @@ export const AppTabContent: React.FC<AppTabContentProps> = ({
           onSelectBook={(id) => { setOpenedFromSearch(true); setSelectedBookId(id); onTabChange('reads'); }}
           searchQuery={searchQuery}
           onSearchQueryChange={setSearchQuery}
-          searchCategory={searchCategory}
-          onSearchCategoryChange={setSearchCategory}
         />
       );
 
