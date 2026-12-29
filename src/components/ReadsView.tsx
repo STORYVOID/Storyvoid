@@ -39,6 +39,7 @@ interface Props {
   onCoinsChanged: (balance: number) => void;
   onOpenCoinStore: () => void;
   isAdmin: boolean;
+  initialBookId?: string | null;
 }
 
 export const ReadsView: React.FC<Props> = ({
@@ -46,7 +47,8 @@ export const ReadsView: React.FC<Props> = ({
   coins,
   onCoinsChanged,
   onOpenCoinStore,
-  isAdmin
+  isAdmin,
+  initialBookId = null
 }) => {
   const [books, setBooks] = useState<Book[]>([]);
   const [bookViewCounts, setBookViewCounts] = useState<Record<string, number>>({});
@@ -223,6 +225,12 @@ export const ReadsView: React.FC<Props> = ({
       setMessage('Rotation lock nahi hua. Phone ka Auto-rotate ON karke dekho.');
     }
   };
+
+  useEffect(() => {
+    if (loading || !initialBookId || selectedBook?.id === initialBookId) return;
+    const match = books.find(item => item.id === initialBookId);
+    if (match) void openBook(match);
+  }, [initialBookId, loading, books, selectedBook?.id]);
 
   const openBook = async (book: Book) => {
     setSelectedBook(book);
