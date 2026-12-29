@@ -8,7 +8,6 @@ interface SearchViewProps {
   series?: any[];
   onEpisodeClick: (episode: any, playlist: any[]) => void;
   onSelectStory: (title: string) => void;
-  onOpenTab: (tab: 'video' | 'reads') => void;
   onSelectVideoSeries: (id: string) => void;
   onSelectBook: (id: string) => void;
 }
@@ -17,7 +16,6 @@ export const SearchView: React.FC<SearchViewProps> = ({
   stories,
   series = [],
   onSelectStory,
-  onOpenTab,
   onSelectVideoSeries,
   onSelectBook,
 }) => {
