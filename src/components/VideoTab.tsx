@@ -247,12 +247,6 @@ export const VideoTab: React.FC<{ userEmail?: string; initialSeriesId?: string |
     }
   };
 
-  useEffect(() => {
-    if (loading || !initialSeriesId || selectedSeries?.id === initialSeriesId) return;
-    const match = seriesList.find(item => item.id === initialSeriesId);
-    if (match) void openSeries(match);
-  }, [initialSeriesId, loading, seriesList, selectedSeries?.id]);
-
   const openSeries = async (series: VideoSeries) => {
     setSelectedSeries(series);
     setCurrentEpisode(null);
@@ -262,6 +256,12 @@ export const VideoTab: React.FC<{ userEmail?: string; initialSeriesId?: string |
 
     await fetchEpisodes(series);
   };
+
+  useEffect(() => {
+    if (loading || !initialSeriesId || selectedSeries?.id === initialSeriesId) return;
+    const match = seriesList.find(item => item.id === initialSeriesId);
+    if (match) void openSeries(match);
+  }, [initialSeriesId, loading, seriesList, selectedSeries?.id]);
 
   const recordSeriesView = async (seriesId: string) => {
     if (!seriesId) return;
