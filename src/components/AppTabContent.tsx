@@ -54,7 +54,6 @@ export const AppTabContent: React.FC<AppTabContentProps> = ({
   const [selectedBookId, setSelectedBookId] = useState<string | null>(null);
   const [openedFromSearch, setOpenedFromSearch] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [searchCategory, setSearchCategory] = useState<'Audio' | 'Video' | 'Reads'>('Audio');
   const returnToSearch = () => {
     setOpenedFromSearch(false);
     onTabChange('search');
