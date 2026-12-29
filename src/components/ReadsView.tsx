@@ -228,6 +228,30 @@ export const ReadsView: React.FC<Props> = ({
     }
   };
 
+  useEffect(() => {
+    const handleHardwareBack = (event: Event) => {
+      if (isFullscreen) {
+        event.preventDefault();
+        void document.exitFullscreen().catch(() => setIsFullscreen(false));
+        return;
+      }
+      if (selectedChapter) {
+        event.preventDefault();
+        setSelectedChapter(null);
+        setMusicUrl('');
+        setSelectedMusicId('');
+        return;
+      }
+      if (selectedBook) {
+        event.preventDefault();
+        if (onBackToSearch) onBackToSearch();
+        else setSelectedBook(null);
+      }
+    };
+    window.addEventListener('storyvoid:back', handleHardwareBack);
+    return () => window.removeEventListener('storyvoid:back', handleHardwareBack);
+  }, [isFullscreen, selectedChapter, selectedBook, onBackToSearch]);
+
   const openBook = async (book: Book) => {
     setSelectedBook(book);
     setSelectedChapter(null);
