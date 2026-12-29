@@ -9,6 +9,8 @@ interface SearchViewProps {
   onEpisodeClick: (episode: any, playlist: any[]) => void;
   onSelectStory: (title: string) => void;
   onOpenTab: (tab: 'video' | 'reads') => void;
+  onSelectVideoSeries: (id: string) => void;
+  onSelectBook: (id: string) => void;
 }
 
 export const SearchView: React.FC<SearchViewProps> = ({
@@ -16,6 +18,8 @@ export const SearchView: React.FC<SearchViewProps> = ({
   series = [],
   onSelectStory,
   onOpenTab,
+  onSelectVideoSeries,
+  onSelectBook,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [category, setCategory] = useState<SearchCategory>('Audio');
@@ -159,7 +163,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
           <div className="flex items-center justify-between"><h3 className="text-sm font-extrabold text-white">Video Series</h3><span className="text-[10px] text-gray-500">{videoResults.length} found</span></div>
           <div className="grid grid-cols-3 gap-2">
             {videoResults.map(item => (
-              <button key={item.id} type="button" onClick={() => onOpenTab('video')} className={cardClass}>
+              <button key={item.id} type="button" onClick={() => onSelectVideoSeries(item.id)} className={cardClass}>
                 {item.poster_url ? <img src={item.poster_url} alt="" className={imageClass}/> : <div className={imageClass + ' flex items-center justify-center text-2xl'}>▶</div>}
                 <p className="mt-2 line-clamp-2 text-[11px] font-bold text-white">{item.title}</p>
                 <p className="mt-1 truncate text-[9px] text-gray-400">{item.genre || 'Video'}</p>
@@ -174,7 +178,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
           <div className="flex items-center justify-between"><h3 className="text-sm font-extrabold text-white">Reads & Books</h3><span className="text-[10px] text-gray-500">{readResults.length} found</span></div>
           <div className="grid grid-cols-3 gap-2">
             {readResults.map(item => (
-              <button key={item.id} type="button" onClick={() => onOpenTab('reads')} className={cardClass}>
+              <button key={item.id} type="button" onClick={() => onSelectBook(item.id)} className={cardClass}>
                 {item.cover_url ? <img src={item.cover_url} alt="" className={imageClass}/> : <div className={imageClass + ' flex items-center justify-center text-2xl'}>📖</div>}
                 <p className="mt-2 line-clamp-2 text-[11px] font-bold text-white">{item.title}</p>
                 <p className="mt-1 truncate text-[9px] text-gray-400">{item.genre || 'Book'}</p>
