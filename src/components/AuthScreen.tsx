@@ -215,7 +215,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({ onLogin }) => {
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white font-bold py-3 rounded-xl text-sm transition-all shadow-lg mt-2"
+            className="w-full bg-orange-700 hover:bg-orange-800 disabled:opacity-50 text-white font-bold py-3 rounded-xl text-sm transition-all shadow-lg mt-2"
           >
             {loading
               ? 'Please wait...'
